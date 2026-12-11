@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Core tests (Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/NivCarMediaCore
+
+  ios:
+    name: iOS build + all tests (macOS)
+    # macOS minutes are billed at 10x on private repositories. This job runs on manual
+    # dispatch, or on every push once the repository variable ENABLE_MACOS_CI is "true".
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_MACOS_CI == 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodebuild -version
+      - run: scripts/ci-ios-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TestResults
+          path: build/TestResults.xcresult

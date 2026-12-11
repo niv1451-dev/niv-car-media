@@ -1,0 +1,13 @@
+// Shared build settings for the NivCarMedia app target.
+//
+// Signing is personal and must not be committed. Create Config/Signing.local.xcconfig
+// (ignored by git) on the Mac that builds the app, for example:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.nivcarmedia
+//
+// The optional include below picks it up when present.
+
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"
