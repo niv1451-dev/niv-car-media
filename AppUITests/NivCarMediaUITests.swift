@@ -39,7 +39,10 @@ final class NivCarMediaUITests: XCTestCase {
         let app = launchApp()
         app.buttons["tile.youtube"].tap()
         XCTAssertTrue(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].waitForExistence(timeout: 3))
-        app.buttons["ביטול"].tap()
+        // From iOS 26 the dialog may appear as a popover without a Cancel button.
+        if app.buttons["ביטול"].exists {
+            app.buttons["ביטול"].tap()
+        }
     }
 
     @MainActor

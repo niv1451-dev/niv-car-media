@@ -33,6 +33,8 @@ struct ArrangeServicesView: View {
                     Button("החזר לסדר המקורי", systemImage: "arrow.counterclockwise") {
                         model.resetLayout()
                     }
+                    // A List in edit mode ignores row taps; borderless buttons still fire.
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("arrange.reset")
                 }
             }
@@ -89,6 +91,7 @@ private struct ArrangeRow: View {
             .accessibilityLabel(isVisible ? Text("הסתר ממסך הבית") : Text("הצג במסך הבית"))
             .accessibilityIdentifier("arrange.visibility.\(service.id.rawValue)")
         }
-        .accessibilityIdentifier("arrange.\(service.id.rawValue)")
+        // No identifier on the HStack itself: SwiftUI would push it down to the
+        // child buttons and overwrite their identifiers (breaks UI tests).
     }
 }
