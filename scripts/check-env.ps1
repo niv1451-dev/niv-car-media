@@ -19,10 +19,21 @@ $lines = New-Object System.Collections.Generic.List[string]
 function Add-Line([string]$text) { $lines.Add($text); Write-Host $text }
 
 function Get-ToolVersion([string]$name, [string[]]$versionArgs = @('--version')) {
-    $cmd = Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
+    $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $cmd) { return 'NOT INSTALLED' }
     try {
-        $out = & $cmd.Source @versionArgs 2>&1 | Where-Object { "$_".Trim() -ne '' } | Select-Object -First 1
+        # Collect everything first, then check the exit code: stopping a native command
+        # early can lose it. A failing tool must not have its error text shown as a version.
+        $all = @(& $cmd.Source @versionArgs 2>&1)
+        $code = $LASTEXITCODE
+        $out = $all | Where-Object { "$_".Trim() -ne '' } | Select-Object -First 1
+        if ($code -ne 0) {
+            # The Windows "python" / "python3" App Execution Alias only offers the Store install.
+            if ($cmd.Source -match '\\WindowsApps\\') {
+                return ("NOT INSTALLED (only the Microsoft Store shortcut)   [{0}]" -f $cmd.Source)
+            }
+            return ("installed, but '{0} {1}' failed (exit code {2})   [{3}]" -f $name, ($versionArgs -join ' '), $code, $cmd.Source)
+        }
         return ("{0}   [{1}]" -f "$out".Trim(), $cmd.Source)
     } catch {
         return ("installed, version check failed   [{0}]" -f $cmd.Source)
@@ -37,7 +48,9 @@ Add-Line ""
 Add-Line "== System =="
 try {
     $os = Get-CimInstance Win32_OperatingSystem
-    Add-Line ("OS:          {0} {1} (build {2}, {3})" -f $os.Caption, $os.Version, $os.BuildNumber, $os.OSArchitecture)
+    # On Hebrew and Arabic Windows the caption starts with invisible direction marks (U+200E/U+200F).
+    $caption = ($os.Caption -replace ('[{0}{1}]' -f [char]0x200E, [char]0x200F), '').Trim()
+    Add-Line ("OS:          {0} {1} (build {2}, {3})" -f $caption, $os.Version, $os.BuildNumber, $os.OSArchitecture)
     Add-Line ("RAM:         {0:N1} GB" -f ($os.TotalVisibleMemorySize / 1MB))
 } catch { Add-Line "OS:          (could not read)" }
 try {
