@@ -53,7 +53,7 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-project.ps1
 ```
 
-**בדיקות הליבה (127)** רצות על macOS, Linux, WSL ו-Windows. הן הורצו בפועל ועברו ב-Linux וב-macOS.
+**בדיקות הליבה (128)** רצות על macOS, Linux, WSL ו-Windows. הן הורצו בפועל ועברו ב-Linux וב-macOS.
 
 ב-macOS, Linux או WSL:
 ```bash
@@ -93,6 +93,8 @@ open NivCarMedia.xcodeproj
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | מבנה הקוד, זרימת הפתיחה וההחלטות |
 | [docs/CARPLAY.md](docs/CARPLAY.md) | בדיקת CarPlay מלאה, עם מקורות |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows מול Mac, ו-Mac בענן |
+| [docs/APPLE_AND_CLOUD_MAC.md](docs/APPLE_AND_CLOUD_MAC.md) | Apple Developer Program ו-Mac בענן: השוואה, מחירים ומקורות |
+| [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md) | התקנה באייפון דרך TestFlight, צעד אחרי צעד, ותוצאות הרצות הניסיון |
 | [docs/WINDOWS.md](docs/WINDOWS.md) | בדיקת הפרויקט ב-Windows, צעד אחר צעד |
 | [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) | ביקורת הנדסית של 0.1.12: ממצאים, תיקונים ותוצאות בדיקה |
 | [docs/DEVICE_TEST_PLAN.md](docs/DEVICE_TEST_PLAN.md) | בדיקות ידניות על האייפון וברכב |

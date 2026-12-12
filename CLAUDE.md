@@ -90,7 +90,7 @@
   - הגופן, הרישיון ו-`UIAppFonts` נמצאו בתוך האפליקציה שנבנתה בכל ארבעת הסימולטורים.
 - **טרם הורץ:**
   - הצגת הגופן Frank Ruhl Libre ושאר העיצובים על אייפון אמיתי.
-  - Archive, חתימה ו-TestFlight (דורשים Apple Developer Program).
+  - חתימה והעלאה ל-TestFlight (דורשות Apple Developer Program). ה-Archive של 0.2.1 למכשיר, בלי חתימה, כבר עבר: TestFlight ריצה 2, ראה `docs/TESTFLIGHT.md`.
   - בדיקות ליבה ב-Windows (Swift לא מותקן).
   - כל מה שב-`docs/DEVICE_TEST_PLAN.md` (iPhone ורכב).
 
@@ -126,7 +126,7 @@
    - **מוכן לפני אישור החשבון (12.12.2026):**
      - `App/Resources/PrivacyInfo.xcprivacy`. אומת שהוא נכנס לאפליקציה בריצה 13.
      - ה-workflow `.github/workflows/testflight.yml`, שמופעל ידנית בלבד.
-       - **הרצת ניסיון (`dry_run=true`) הורצה באישור הבעלים ועברה:** ארכיון Release עם Xcode 27.2, ו-`** ARCHIVE SUCCEEDED **`.
+       - **הרצות ניסיון (`dry_run=true`) באישור הבעלים, ועברו:** ריצה 1 על 0.1.13, וריצה 2 על 0.2.1 (Build 2, commit `102f043`). בשתיהן ארכיון Release למכשיר עם Xcode 27.2, ו-`** ARCHIVE SUCCEEDED **`.
        - **מה לא הורץ:** החתימה וההעלאה.
        - **הכלל:** לא מריצים בלי `dry_run` לפני שהבעלים מכניס את הסודות ומאשר.
      - המדריך `docs/TESTFLIGHT.md`: Bundle ID, יצירת האפליקציה, מפתח API, ארבעה סודות ב-GitHub, הרצה והתקנה.
