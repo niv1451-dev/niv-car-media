@@ -108,7 +108,10 @@
      3. העלאה ל-TestFlight: **נבחר GitHub Actions.**
    - **מוכן לפני אישור החשבון (12.12.2026):**
      - `App/Resources/PrivacyInfo.xcprivacy`. אומת שהוא נכנס לאפליקציה בריצה 13.
-     - ה-workflow `.github/workflows/testflight.yml`, שמופעל ידנית בלבד ועוד לא הורץ.
+     - ה-workflow `.github/workflows/testflight.yml`, שמופעל ידנית בלבד.
+       - **הרצת ניסיון (`dry_run=true`) הורצה באישור הבעלים ועברה:** ארכיון Release עם Xcode 27.2, ו-`** ARCHIVE SUCCEEDED **`.
+       - **מה לא הורץ:** החתימה וההעלאה.
+       - **הכלל:** לא מריצים בלי `dry_run` לפני שהבעלים מכניס את הסודות ומאשר.
      - המדריך `docs/TESTFLIGHT.md`: Bundle ID, יצירת האפליקציה, מפתח API, ארבעה סודות ב-GitHub, הרצה והתקנה.
    - **אחרי אישור החשבון:** הבעלים מבצע את צעדים 1–5 במדריך בעצמו, ואז מריצים את ה-workflow. המפתח אף פעם לא עובר דרך הצ'אט.
    - Apple Developer Program (בתשלום).
