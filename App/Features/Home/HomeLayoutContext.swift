@@ -11,8 +11,6 @@ struct HomeLayoutContext {
     let openSettings: () -> Void
     let openArrange: () -> Void
 
-    var isDriving: Bool { model.drivingState == .driving }
-
     var status: DriveStatus {
         if model.isPassengerMode { return .passenger }
         switch model.drivingState {
@@ -32,10 +30,11 @@ struct HomeLayoutContext {
         model.visibleServices.filter { $0.drivingUsage == .parkedOnly }
     }
 
-    /// Video while driving: drawn dimmed with a lock. Still tappable, so the
-    /// user gets the safety screen that explains why it does not open.
+    /// Video while driving under the driver's rules: drawn dimmed with a lock.
+    /// Still tappable, so the user gets the question or the safety screen.
+    /// In passenger mode nothing is locked: SafetyPolicy opens all six.
     func isLocked(_ service: MediaService) -> Bool {
-        isDriving && service.drivingUsage == .parkedOnly
+        status.isDriverMode && service.drivingUsage == .parkedOnly
     }
 
     func isFavorite(_ service: MediaService) -> Bool {
@@ -58,14 +57,18 @@ enum DriveStatus: Hashable {
     case driving
     case passenger
 
-    var isMoving: Bool { self == .driving || self == .passenger }
+    /// Driving under the driver's rules (also when nobody has answered yet):
+    /// large navigation, video locked, the warm "driving" light. Passenger
+    /// mode is not driver mode: it keeps the full layout with video open,
+    /// plus the passenger bar above it.
+    var isDriverMode: Bool { self == .driving }
 
     var title: String {
         switch self {
         case .unknown: "וידאו באישור חניה"
         case .parked: "חונה"
         case .driving: "בנסיעה · וידאו נעול"
-        case .passenger: "מצב נוסע · וידאו נעול"
+        case .passenger: "מצב נוסע · וידאו פתוח"
         }
     }
 

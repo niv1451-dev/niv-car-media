@@ -25,8 +25,10 @@ public struct NoFeedback: FeedbackPlaying {
 public struct UserNotice: Identifiable, Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case blockedWhileDriving(ServiceID)
-        /// A declared passenger tapped video while driving. Still blocked:
-        /// see `SafetyPolicy.passengerVideoWhileDrivingEnabled`.
+        /// A declared passenger tapped video while driving and passenger
+        /// viewing is off. Not reachable while
+        /// `SafetyPolicy.passengerVideoWhileDrivingEnabled` is on; kept so
+        /// turning it off again stays a one-line change with a correct message.
         case passengerViewingUnavailable(ServiceID)
         case openFailed(ServiceID)
         case saveFailed
@@ -49,9 +51,9 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
     static func passengerViewingUnavailable(_ service: MediaService) -> UserNotice {
         UserNotice(
             kind: .passengerViewingUnavailable(service.id),
-            title: "צפייה לנוסעים עדיין לא זמינה",
-            message: "סימנת שאתה נוסע. בשלב הזה וידאו חסום בזמן נסיעה גם לנוסעים, "
-                + "עד להשלמת בדיקה משפטית. \(service.displayName) ייפתח כשהרכב יחנה. "
+            title: "צפייה לנוסעים כבויה",
+            message: "סימנת שאתה נוסע, אבל בגרסה הזו צפייה בזמן נסיעה כבויה גם לנוסעים. "
+                + "\(service.displayName) ייפתח כשהרכב יחנה. "
                 + "לניווט אפשר להשתמש ב-Waze או ב-Google Maps."
         )
     }
@@ -285,8 +287,9 @@ public final class HomeViewModel {
     }
 
     /// "I am not driving and the screen is not visible to the driver."
-    /// Records passenger mode for this drive only. Video still stays blocked
-    /// while `SafetyPolicy.passengerVideoWhileDrivingEnabled` is off.
+    /// Records passenger mode for this drive only and opens the tapped
+    /// service; later taps during the drive open without asking again.
+    /// The same decision as every other tap: SafetyPolicy, through `decide`.
     public func confirmPassenger(_ service: MediaService) async {
         pendingPassengerConfirmation = nil
         guard drivingState == .driving, state.preferences.asksIfDriver else {
@@ -302,7 +305,8 @@ public final class HomeViewModel {
         pendingPassengerConfirmation = nil
     }
 
-    /// "I am the driver": ends passenger mode immediately.
+    /// "I am the driver": ends passenger mode immediately, so video is locked
+    /// again until the drive ends. It is not asked again during this drive.
     public func declareDriver() {
         guard drivingState == .driving else { return }
         occupant = .driver

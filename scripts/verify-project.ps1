@@ -385,15 +385,32 @@ if ($crlfScripts.Count -eq 0) {
     }
 }
 
-# Safety rules that live in code. Passenger viewing while driving stays off until
-# the owner approves it after a legal review (decision of 2026-12-12).
+# Safety rules that live in code. The driver's rule never changes: video is
+# blocked while driving for the driver, for anyone who has not answered, and for
+# everyone when the driver question is off. Only a declared passenger may open
+# video while driving, and only while passengerVideoWhileDrivingEnabled is on
+# (owner decision of 2026-12-12, after docs/LEGAL_REVIEW_PASSENGER_MODE.md).
 $policyPath = Get-ProjectPath 'Packages/NivCarMediaCore/Sources/NivCarMediaCore/Launch/SafetyPolicy.swift'
 if (Test-Path $policyPath -PathType Leaf) {
     $policy = Read-Utf8 $policyPath
-    if ($policy -match '(?m)^\s*public static let passengerVideoWhileDrivingEnabled = false\s*$') {
-        Add-Result PASS 'Video stays blocked while driving for declared passengers too (passengerVideoWhileDrivingEnabled = false)'
+    $driverRules = [ordered]@{
+        'the question turned off blocks video'  = 'guard asksIfDriver else \{ return \.blockedWhileDriving \}'
+        'the driver is blocked'                 = 'case \.driver:\s*return \.blockedWhileDriving'
+        'an unanswered question asks first'     = 'case \.unanswered:\s*return \.askIfDriver'
+        'only a passenger reads the switch'     = 'case \.passenger:\s*return passengerVideoEnabled \? \.proceed : \.blockedWhileDriving'
+        'unknown motion asks to confirm parked' = 'case \.unknown:[\s\S]*?return \.confirmParked'
+    }
+    $missing = @($driverRules.GetEnumerator() | Where-Object { $policy -notmatch $_.Value } | ForEach-Object { $_.Key })
+    if ($missing.Count -eq 0) {
+        Add-Result PASS 'The driver''s rules are in SafetyPolicy: driver, unanswered and question-off never open video while driving'
     } else {
-        Add-Result FAIL 'SafetyPolicy.passengerVideoWhileDrivingEnabled is not "false"' 'Passenger viewing while driving needs the owner''s approval after a legal review. Restore the line: public static let passengerVideoWhileDrivingEnabled = false'
+        Add-Result FAIL ('SafetyPolicy no longer shows: {0}' -f ($missing -join '; ')) 'Video while driving must stay blocked for the driver. Only the passenger branch may read passengerVideoWhileDrivingEnabled.'
+    }
+    if ($policy -match '(?m)^\s*public static let passengerVideoWhileDrivingEnabled = (true|false)\s*$') {
+        $state = if ($Matches[1] -eq 'true') { 'on (owner decision of 2026-12-12)' } else { 'off' }
+        Add-Result PASS ('Passenger viewing while driving is {0}; iPhone screen only, CarPlay unchanged' -f $state)
+    } else {
+        Add-Result FAIL 'SafetyPolicy.passengerVideoWhileDrivingEnabled is missing or not a plain true/false' 'Keep it one line: public static let passengerVideoWhileDrivingEnabled = true (or false)'
     }
 } else {
     Add-Result FAIL 'SafetyPolicy.swift is missing'

@@ -29,19 +29,22 @@ public enum LaunchDecision: Hashable, Sendable {
     /// Ask "are you the driver?" first. Only while driving, only for video,
     /// only when the question is enabled and not answered during this drive.
     case askIfDriver
-    /// Never open video while driving. This cannot be turned off in settings.
+    /// Video while driving, for the driver (or anyone who has not said they
+    /// are a passenger). No setting turns this off for the driver.
     case blockedWhileDriving
 }
 
 public enum SafetyPolicy {
     /// Whether a declared passenger may open video while the vehicle is moving.
     ///
-    /// Off. The owner decided on 2026-12-12 that video stays blocked while
-    /// driving, for a declared passenger too, until a legal review based on
-    /// official sources has been presented to them and approved. Turning it on
-    /// is the owner's product decision, not a code fix. A core test and
-    /// scripts/verify-project.ps1 both fail if it is changed.
-    public static let passengerVideoWhileDrivingEnabled = false
+    /// On, by the owner's product decision of 2026-12-12, made after the legal
+    /// review in docs/LEGAL_REVIEW_PASSENGER_MODE.md: "I am the passenger"
+    /// opens all six services during the current drive. It affects the iPhone
+    /// screen only; iOS and the car keep blocking video on the CarPlay screen.
+    /// The driver branch below never reads it: the driver, an unanswered
+    /// question and a turned-off question always block video while driving.
+    /// A core test and scripts/verify-project.ps1 check that driver branch.
+    public static let passengerVideoWhileDrivingEnabled = true
 
     /// The decision with the driver question off: identical to version 0.1.x.
     public static func decision(

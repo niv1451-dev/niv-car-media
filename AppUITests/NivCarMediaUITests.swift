@@ -211,6 +211,31 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["safety.close"].waitForNonExistence(timeout: 8))
     }
 
+    /// The last address the test opener was asked to open ("none" before any).
+    /// The app draws it as an invisible text only in UI-test mode.
+    @MainActor
+    private func lastOpened(_ app: XCUIApplication) -> String {
+        let probe = app.descendants(matching: .any)["uitest.lastOpened"]
+        return probe.exists ? probe.label : "missing"
+    }
+
+    /// Proof that a service really opened: the test opener received its address.
+    @MainActor
+    private func assertOpened(_ fragment: String, in app: XCUIApplication, timeout: TimeInterval = 8,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let probe = app.descendants(matching: .any)["uitest.lastOpened"]
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label CONTAINS %@", fragment), object: probe)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(result, .completed, "Expected \(fragment) to open, last opened: \(lastOpened(app))", file: file, line: line)
+    }
+
+    /// A video tile is drawn unlocked: its VoiceOver value no longer says "locked while driving".
+    @MainActor
+    private func assertUnlocked(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let value = (app.buttons["tile.\(id)"].value as? String) ?? ""
+        XCTAssertFalse(value.contains("נעול"), "\(id) is still drawn locked: \(value)", file: file, line: line)
+    }
+
     /// "Yes, I am the driver": video stays blocked and navigation is offered.
     @MainActor
     func testVideoIsBlockedWhileDriving() {
@@ -230,6 +255,8 @@ final class NivCarMediaUITests: XCTestCase {
         assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
         XCTAssertFalse(app.staticTexts["driver.question"].exists)
         closeSafetySheet(app)
+        // The driver opened nothing.
+        XCTAssertEqual(lastOpened(app), "none")
     }
 
     @MainActor
@@ -250,31 +277,48 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tile.youtube"].exists)
     }
 
-    /// "No, I am a passenger": a confirmation, then passenger mode, but video
-    /// still stays blocked (owner decision until the legal review).
+    /// "No, I am a passenger": one confirmation, then the tapped video opens,
+    /// every other service opens without a question, and "I am the driver"
+    /// locks video again at once (owner decision of 2026-12-12).
     @MainActor
-    func testPassengerAnswerKeepsVideoBlocked() {
+    func testPassengerOpensVideoWhileDriving() {
         let app = launchApp(driving: true)
+        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 8))
+        XCTAssertEqual(lastOpened(app), "none")
+        // Before the answer the driver's rule applies: video is drawn locked.
+        XCTAssertTrue(((app.buttons["tile.youtube"].value as? String) ?? "").contains("נעול"))
         app.buttons["tile.youtube"].tap()
         XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3))
         app.buttons["driver.no"].tap()
 
         XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 3))
         app.buttons["passenger.confirm"].tap()
+        XCTAssertTrue(app.buttons["passenger.confirm"].waitForNonExistence(timeout: 8))
+        assertOpened("youtube", in: app)
+        XCTAssertFalse(app.staticTexts["safety.title"].exists)
 
-        assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
-        closeSafetySheet(app)
-
-        // Passenger mode is visible, and one tap ends it.
+        // Passenger mode is visible and video is drawn unlocked.
         XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 3))
+        for id in ["youtube", "tiktok", "netflix", "channel13"] {
+            assertUnlocked(id, in: app)
+        }
+
+        // The other video services open with no question and no safety screen.
+        for (id, fragment) in [("tiktok", "tiktok"), ("netflix", "netflix"), ("channel13", "13tv")] {
+            app.buttons["tile.\(id)"].tap()
+            assertOpened(fragment, in: app)
+            XCTAssertFalse(app.staticTexts["driver.question"].exists, "\(id) asked again")
+            XCTAssertFalse(app.staticTexts["safety.title"].exists, "\(id) showed a safety screen")
+        }
+
+        // "I am the driver": passenger mode ends and video is blocked without asking again.
         app.buttons["passenger.end"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForNonExistence(timeout: 3))
-
-        // Back to the driver's rules: blocked without asking again.
         app.buttons["tile.youtube"].tap()
         assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
         XCTAssertFalse(app.staticTexts["driver.question"].exists)
         closeSafetySheet(app)
+        XCTAssertTrue(lastOpened(app).contains("13tv"), "Something opened after \"I am the driver\": \(lastOpened(app))")
     }
 
     @MainActor
@@ -288,6 +332,7 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["passenger.cancel"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.buttons["tile.netflix"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["passenger.badge"].exists)
+        XCTAssertEqual(lastOpened(app), "none")
     }
 
     /// With the question turned off, everyone is the driver, as in 0.1.x.
@@ -413,9 +458,9 @@ final class NivCarMediaUITests: XCTestCase {
     }
 
     /// "No, I am a passenger" in every design: the same confirmation, video
-    /// still blocked, passenger mode shown, and "I am the driver" ends it.
+    /// opens, the tiles are drawn unlocked, and "I am the driver" locks again.
     @MainActor
-    func testEveryDesignKeepsVideoBlockedForPassengers() {
+    func testEveryDesignOpensVideoForPassengers() {
         for theme in themeIDs {
             let app = launchApp(driving: true, extra: ["-uiTestingTheme", theme])
             XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(theme)"].waitForExistence(timeout: 8), "Design \(theme) did not load")
@@ -425,18 +470,24 @@ final class NivCarMediaUITests: XCTestCase {
             app.buttons["driver.no"].tap()
             XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 3), "No passenger confirmation in \(theme)")
             app.buttons["passenger.confirm"].tap()
-            assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
-            closeSafetySheet(app)
+            XCTAssertTrue(app.buttons["passenger.confirm"].waitForNonExistence(timeout: 8), "Passenger confirmation stayed open in \(theme)")
+            assertOpened("netflix", in: app)
 
             XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 3), "No passenger badge in \(theme)")
-            // Still blocked in passenger mode, without asking again.
+            assertUnlocked("youtube", in: app)
+            // The next video opens without asking again.
             app.buttons["tile.youtube"].tap()
-            assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
-            XCTAssertFalse(app.staticTexts["driver.question"].exists)
-            closeSafetySheet(app)
+            assertOpened("youtube", in: app)
+            XCTAssertFalse(app.staticTexts["driver.question"].exists, "Asked again in \(theme)")
+            XCTAssertFalse(app.staticTexts["safety.title"].exists, "Safety screen for a passenger in \(theme)")
 
+            // "I am the driver" ends passenger mode and video is blocked again.
             app.buttons["passenger.end"].tap()
             XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForNonExistence(timeout: 3), "Passenger mode did not end in \(theme)")
+            app.buttons["tile.channel13"].tap()
+            assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+            closeSafetySheet(app)
+            XCTAssertTrue(lastOpened(app).contains("youtube"), "Something opened for the driver in \(theme): \(lastOpened(app))")
             app.terminate()
         }
     }

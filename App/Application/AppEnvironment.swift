@@ -1,5 +1,7 @@
 import Foundation
 import NivCarMediaCore
+import Observation
+import SwiftUI
 
 /// Composition root: the only place that chooses concrete implementations.
 @MainActor
@@ -31,14 +33,30 @@ enum AppEnvironment {
 
     static let uiTestingSuiteName = "NivCarMedia.UITests"
 
+    /// `-uiTestingRealOpen` keeps the test settings and the simulated drive but
+    /// opens services for real (the in-app browser on a simulator without the
+    /// apps). Used by the screenshot tour to show a passenger opening YouTube.
+    static var isUITestingRealOpen: Bool {
+        arguments.contains("-uiTestingRealOpen")
+    }
+
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
     static func makeHomeViewModel() -> HomeViewModel {
         if isUITesting {
+            let opener: any URLOpening
+            let browser: any BrowserPresenting
+            if isUITestingRealOpen {
+                opener = UIApplicationURLOpener()
+                browser = SafariBrowserPresenter()
+            } else {
+                opener = UITestURLOpener()
+                browser = NoOpBrowserPresenter()
+            }
             return HomeViewModel(
                 store: makeUITestingStore(),
-                opener: UITestURLOpener(),
-                browser: NoOpBrowserPresenter(),
+                opener: opener,
+                browser: browser,
                 drivingMonitor: isUITestingDriving ? FixedDrivingMonitor(.driving) : NoDrivingMonitor()
             )
         }
@@ -64,10 +82,35 @@ enum AppEnvironment {
     }
 }
 
-/// Pretends every app opened, so UI tests never leave the app.
+/// Pretends every app opened, so UI tests never leave the app, and records
+/// the address so a test can prove that a service was really opened.
 @MainActor
 final class UITestURLOpener: URLOpening {
-    func open(_ url: URL, universalLinksOnly: Bool) async -> Bool { true }
+    func open(_ url: URL, universalLinksOnly: Bool) async -> Bool {
+        UITestLaunchLog.shared.lastOpened = url.absoluteString
+        return true
+    }
+}
+
+/// UI tests only: the last address the test opener was asked to open.
+@MainActor
+@Observable
+final class UITestLaunchLog {
+    static let shared = UITestLaunchLog()
+    var lastOpened = "none"
+}
+
+/// UI tests only: the last opened address as an invisible text that the tests
+/// read by its identifier. Drawn only with `-uiTesting`, never for users.
+struct UITestLaunchProbe: View {
+    var body: some View {
+        Text(verbatim: UITestLaunchLog.shared.lastOpened)
+            .font(.system(size: 1))
+            .foregroundStyle(.clear)
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("uitest.lastOpened")
+    }
 }
 
 @MainActor

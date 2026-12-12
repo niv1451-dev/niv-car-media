@@ -27,7 +27,7 @@ struct PureHomeLayout: View {
                 } else if !context.navigationServices.isEmpty {
                     HStack(spacing: 10) {
                         ForEach(context.navigationServices) { service in
-                            PureNavModule(service: service, context: context, style: style, moving: status.isMoving)
+                            PureNavModule(service: service, context: context, style: style, moving: status.isDriverMode)
                         }
                     }
                     .padding(.top, 6)
@@ -47,13 +47,13 @@ struct PureHomeLayout: View {
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.emptyReason == nil {
-                PureDock(context: context, style: style, moving: status.isMoving)
+                PureDock(context: context, style: style, status: status)
                     .frame(maxWidth: 680)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 6)
             }
         }
-        .background { ThemeBackground(theme: .pure, driving: status.isMoving) }
+        .background { ThemeBackground(theme: .pure, driving: status.isDriverMode) }
     }
 
     private var topBar: some View {
@@ -74,7 +74,7 @@ struct PureHomeLayout: View {
     @ViewBuilder
     private func clockBlock(status: DriveStatus) -> some View {
         let showClock = context.model.showClock
-        if status.isMoving {
+        if status.isDriverMode {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 if showClock {
                     HomeClock(font: .system(size: 54, weight: .light), color: style.text, tracking: -1)
@@ -107,7 +107,7 @@ private struct PureStateDot: View {
     let style: ThemeStyle
 
     var body: some View {
-        let moving = status.isMoving
+        let moving = status.isDriverMode
         let title = status == .driving ? "בנסיעה · צפייה נעולה" : status.title
         HStack(spacing: 7) {
             Circle()
@@ -176,13 +176,22 @@ private struct PureNavModule: View {
 private struct PureDock: View {
     let context: HomeLayoutContext
     let style: ThemeStyle
-    let moving: Bool
+    let status: DriveStatus
+
+    private var title: LocalizedStringKey {
+        switch status {
+        case .driving: "צפייה נפתחת רק בחניה"
+        case .passenger: "צפייה · פתוחה לנוסע"
+        case .unknown, .parked: "צפייה · באישור חניה"
+        }
+    }
 
     var body: some View {
         let services = context.watchServices
+        let moving = status.isDriverMode
         VStack(spacing: 8) {
             Label {
-                Text(moving ? "צפייה נפתחת רק בחניה" : "צפייה · באישור חניה")
+                Text(title)
             } icon: {
                 if moving {
                     Image(systemName: "lock")

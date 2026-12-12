@@ -48,6 +48,9 @@ private struct ServiceTileModifier: ViewModifier {
         if context.isLocked(service) {
             return Text("וידאו לא נפתח בזמן נסיעה. הקשה מציגה הסבר וחלופות.")
         }
+        if context.status == .passenger {
+            return Text("פותח את השירות. מצב נוסע פעיל עד סוף הנסיעה.")
+        }
         return service.drivingUsage == .parkedOnly
             ? Text("פותח את השירות. לשימוש כשהרכב חונה בלבד.")
             : Text("פותח את השירות.")
@@ -153,11 +156,20 @@ struct SafetyHint: View {
     let status: DriveStatus
     let style: ThemeStyle
 
+    private var message: LocalizedStringKey {
+        switch status {
+        case .driving:
+            "לנהג: השליטה הבטוחה היא במסך הרכב (CarPlay) ובכפתורי ההגה. וידאו נפתח רק בחניה."
+        case .passenger:
+            "מצב נוסע: וידאו פתוח באייפון בלבד, לנוסע שהמסך שלו לא נראה ממושב הנהג. במסך הרכב (CarPlay) וידאו נשאר חסום בנסיעה."
+        case .unknown, .parked:
+            "שירותי וידאו מיועדים לשימוש כשהרכב חונה בלבד. בזמן נסיעה, Waze ו-Google Maps זמינות ב-CarPlay דרך האפליקציות שלהן."
+        }
+    }
+
     var body: some View {
         Label {
-            Text(status.isMoving
-                ? "לנהג: השליטה הבטוחה היא במסך הרכב (CarPlay) ובכפתורי ההגה. וידאו נפתח רק בחניה."
-                : "שירותי וידאו מיועדים לשימוש כשהרכב חונה בלבד. בזמן נסיעה, Waze ו-Google Maps זמינות ב-CarPlay דרך האפליקציות שלהן.")
+            Text(message)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "checkmark.shield")

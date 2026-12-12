@@ -120,12 +120,12 @@ struct DrivingSafetySheet: View {
         SheetIcon(systemName: "person.fill.checkmark", tint: style.accent, style: style)
         SheetTitle(text: "אישור נוסע", identifier: "passenger.title", style: style)
         SheetBody(style: style) {
-            Text("אני לא נוהג, והמסך לא נראה לנהג. צפייה של הנהג בזמן נסיעה מסוכנת ואסורה על פי חוק.")
+            Text("אני לא הנהג, ומסך הטלפון לא נראה ממושב הנהג. צפייה של הנהג בזמן נסיעה מסוכנת ואסורה על פי חוק.")
                 .fontWeight(.semibold)
                 .foregroundStyle(style.text)
         }
         Label {
-            Text("בשלב הזה וידאו נשאר חסום בזמן נסיעה גם לנוסעים, עד להשלמת בדיקה משפטית. האישור מפעיל מצב נוסע עד סוף הנסיעה, ואפשר לבטל אותו בכל רגע בכפתור „אני הנהג”.")
+            Text("האישור פותח את \(service.displayName) ואת כל השירותים באייפון עד סוף הנסיעה, בלי שאלות נוספות. במסך הרכב (CarPlay) וידאו נשאר חסום בנסיעה. אם הטלפון עובר לנהג, הקש „אני הנהג” והווידאו יינעל מיד.")
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "info.circle")
@@ -352,7 +352,7 @@ struct PassengerModeBar: View {
                 Text("מצב נוסע")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(style.text)
-                Text("וידאו עדיין חסום בנסיעה")
+                Text("וידאו פתוח באייפון · לנוסע בלבד")
                     .font(.caption)
                     .foregroundStyle(style.text2)
             }
@@ -371,7 +371,7 @@ struct PassengerModeBar: View {
                     .overlay { Capsule().strokeBorder(style.hairline, lineWidth: 1) }
             }
             .buttonStyle(PressableStyle())
-            .accessibilityHint(Text("מסיים את מצב הנוסע. וידאו נשאר חסום עד החניה."))
+            .accessibilityHint(Text("מסיים את מצב הנוסע ונועל את הווידאו עד סוף הנסיעה."))
             .accessibilityIdentifier("passenger.end")
         }
         .padding(.horizontal, 14)

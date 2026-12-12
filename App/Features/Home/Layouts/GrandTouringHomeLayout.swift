@@ -28,11 +28,11 @@ struct GrandTouringHomeLayout: View {
                 } else {
                     if !context.navigationServices.isEmpty {
                         label("ניווט")
-                        GTNavigationCapsule(services: context.navigationServices, context: context, style: style, large: status.isMoving)
+                        GTNavigationCapsule(services: context.navigationServices, context: context, style: style, large: status.isDriverMode)
                     }
-                    label(status.isMoving ? "בידור" : "בידור · באישור חניה")
+                    label(entertainmentTitle(status))
                         .padding(.top, 8)
-                    entertainment(moving: status.isMoving)
+                    entertainment(moving: status.isDriverMode)
                 }
                 if model.showSafetyNotice {
                     SafetyHint(status: status, style: style)
@@ -47,7 +47,7 @@ struct GrandTouringHomeLayout: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .background { ThemeBackground(theme: .grandTouring, driving: status.isMoving) }
+        .background { ThemeBackground(theme: .grandTouring, driving: status.isDriverMode) }
     }
 
     private var header: some View {
@@ -68,7 +68,7 @@ struct GrandTouringHomeLayout: View {
     // MARK: Drive card: the clock, the date and the vehicle state
 
     private func driveCard(status: DriveStatus) -> some View {
-        let moving = status.isMoving
+        let moving = status.isDriverMode
         let showClock = context.model.showClock
         return VStack(alignment: .leading, spacing: 8) {
             if moving {
@@ -121,6 +121,14 @@ struct GrandTouringHomeLayout: View {
         }
     }
 
+    private func entertainmentTitle(_ status: DriveStatus) -> LocalizedStringKey {
+        switch status {
+        case .driving: "בידור"
+        case .passenger: "בידור · פתוח לנוסע"
+        case .unknown, .parked: "בידור · באישור חניה"
+        }
+    }
+
     private func label(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.caption.weight(.semibold))
@@ -163,7 +171,7 @@ private struct GTStatusPill: View {
     let style: ThemeStyle
 
     var body: some View {
-        let moving = status.isMoving
+        let moving = status.isDriverMode
         let title = status == .driving ? "מצב נסיעה · בידור נעול" : status.title
         Label(title, systemImage: moving ? "lock.fill" : status.symbol)
             .font(.footnote.weight(.semibold))

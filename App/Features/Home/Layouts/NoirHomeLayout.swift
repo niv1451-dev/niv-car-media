@@ -14,7 +14,7 @@ struct NoirHomeLayout: View {
             VStack(alignment: .leading, spacing: 0) {
                 topStrip
                 driveArea(status: status)
-                    .padding(.top, status.isMoving ? 8 : 18)
+                    .padding(.top, status.isDriverMode ? 8 : 18)
                 HStack {
                     Spacer(minLength: 0)
                     FilterToggle(context: context, style: style, font: .footnote)
@@ -27,7 +27,7 @@ struct NoirHomeLayout: View {
                     if !context.navigationServices.isEmpty {
                         sectionHeader("ניווט")
                             .padding(.top, 8)
-                        navigation(moving: status.isMoving)
+                        navigation(moving: status.isDriverMode)
                     }
                     watchHeader(status: status)
                         .padding(.top, 24)
@@ -46,7 +46,7 @@ struct NoirHomeLayout: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .background { ThemeBackground(theme: .noir, driving: status.isMoving) }
+        .background { ThemeBackground(theme: .noir, driving: status.isDriverMode) }
     }
 
     // MARK: Top
@@ -71,7 +71,7 @@ struct NoirHomeLayout: View {
     @ViewBuilder
     private func driveArea(status: DriveStatus) -> some View {
         let showClock = context.model.showClock
-        if status.isMoving {
+        if status.isDriverMode {
             HStack(alignment: .center, spacing: 12) {
                 if showClock {
                     HomeClock(font: style.display(46), color: style.text)
@@ -138,13 +138,21 @@ struct NoirHomeLayout: View {
 
     private func watchHeader(status: DriveStatus) -> some View {
         HStack(spacing: 10) {
-            Text(status.isMoving ? "צפייה · נפתחת רק בחניה" : "צפייה")
+            Text(watchTitle(status))
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(status.isMoving ? style.caution : style.text3)
+                .foregroundStyle(status.isDriverMode ? style.caution : style.text3)
                 .accessibilityAddTraits(.isHeader)
             Rectangle().fill(style.hairline).frame(height: 1)
         }
         .padding(.bottom, 12)
+    }
+
+    private func watchTitle(_ status: DriveStatus) -> LocalizedStringKey {
+        switch status {
+        case .driving: "צפייה · נפתחת רק בחניה"
+        case .passenger: "צפייה · פתוחה לנוסע"
+        case .unknown, .parked: "צפייה"
+        }
     }
 
     @ViewBuilder
@@ -173,7 +181,7 @@ private struct NoirStatusChip: View {
     let style: ThemeStyle
 
     var body: some View {
-        let moving = status.isMoving
+        let moving = status.isDriverMode
         Label(status.title, systemImage: status.symbol)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(moving ? style.caution : style.text2)

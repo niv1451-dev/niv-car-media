@@ -15,14 +15,14 @@ struct CorsaHomeLayout: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 topRow
-                if status.isMoving {
+                if status.isDriverMode {
                     CorsaHazardStrip(status: status, style: style)
                         .padding(.top, 8)
                 } else {
                     RacingStripes(style: style)
                         .padding(.top, 4)
                 }
-                CorsaGauge(status: status, showClock: model.showClock, style: style, diameter: status.isMoving ? 250 : 236)
+                CorsaGauge(status: status, showClock: model.showClock, style: style, diameter: status.isDriverMode ? 250 : 236)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
                 HomeDate(font: .system(.footnote, weight: .semibold).width(.condensed), color: style.text2)
@@ -41,14 +41,14 @@ struct CorsaHomeLayout: View {
                         CorsaLabel(title: "ניווט", style: style)
                         HStack(spacing: 14) {
                             ForEach(context.navigationServices) { service in
-                                CorsaNavButton(service: service, context: context, style: style, large: status.isMoving)
+                                CorsaNavButton(service: service, context: context, style: style, large: status.isDriverMode)
                             }
                         }
                         .padding(.horizontal, 8)
                     }
-                    CorsaLabel(title: status.isMoving ? "בידור · נפתח בחניה" : "בידור · באישור חניה", style: style)
+                    CorsaLabel(title: entertainmentTitle(status), style: style)
                         .padding(.top, 6)
-                    tiles(moving: status.isMoving)
+                    tiles(moving: status.isDriverMode)
                 }
                 if model.showSafetyNotice {
                     SafetyHint(status: status, style: style)
@@ -63,7 +63,7 @@ struct CorsaHomeLayout: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .background { ThemeBackground(theme: .corsa, driving: status.isMoving) }
+        .background { ThemeBackground(theme: .corsa, driving: status.isDriverMode) }
     }
 
     private var topRow: some View {
@@ -79,6 +79,14 @@ struct CorsaHomeLayout: View {
             HomeTopButtons(context: context, theme: .corsa, arrangeSymbol: "square.grid.2x2.fill", settingsSymbol: "gearshape.fill", spacing: 8)
         }
         .frame(minHeight: 56)
+    }
+
+    private func entertainmentTitle(_ status: DriveStatus) -> LocalizedStringKey {
+        switch status {
+        case .driving: "בידור · נפתח בחניה"
+        case .passenger: "בידור · פתוח לנוסע"
+        case .unknown, .parked: "בידור · באישור חניה"
+        }
     }
 
     @ViewBuilder
@@ -148,7 +156,8 @@ private struct CorsaHazardStrip: View {
                     .environment(\.layoutDirection, .leftToRight)
             }
             .frame(width: 104)
-            Text(status == .passenger ? "בנסיעה · מצב נוסע · בידור נעול" : "בנסיעה · בידור נעול")
+            // Only the driver sees this strip; passenger mode keeps the normal layout.
+            Text("בנסיעה · בידור נעול")
                 .font(.system(.subheadline, weight: .heavy))
                 .foregroundStyle(style.text)
                 .lineLimit(2)
@@ -177,7 +186,7 @@ private struct CorsaGauge: View {
             let minute = Calendar.current.component(.minute, from: timeline.date)
             let progress = showClock ? Double(minute) / 60 : 0
             ZStack {
-                GaugeDial(progress: progress, moving: status.isMoving)
+                GaugeDial(progress: progress, moving: status.isDriverMode)
                 Circle()
                     .fill(RadialGradient(colors: [Color(hex: "#1A1A1A"), Color(hex: "#0B0B0B")], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: diameter * 0.32))
                     .overlay { Circle().strokeBorder(Color(hex: "#333333"), lineWidth: 1) }
@@ -190,9 +199,9 @@ private struct CorsaGauge: View {
                     Text(verbatim: status.code)
                         .font(.system(size: showClock ? diameter * 0.055 : diameter * 0.09, weight: .heavy).width(.condensed).italic())
                         .tracking(2.5)
-                        .foregroundStyle(status.isMoving ? style.caution : style.accent)
+                        .foregroundStyle(status.isDriverMode ? style.caution : style.accent)
                         .accessibilityLabel(Text(verbatim: status.title))
-                        .accessibilityIdentifier(status.isMoving ? "home.gauge.state" : "home.status")
+                        .accessibilityIdentifier(status.isDriverMode ? "home.gauge.state" : "home.status")
                 }
                 .frame(width: diameter * 0.56)
             }

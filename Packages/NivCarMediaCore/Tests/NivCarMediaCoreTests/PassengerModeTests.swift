@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import NivCarMediaCore
 
-/// The driver question decides nothing on its own: it can only keep the
-/// 0.1.x result or ask first. Passenger viewing while driving stays off.
+/// The driver keeps the 0.1.x result: video is blocked while driving. Only a
+/// declared passenger, during a drive, opens video (owner decision of 2026-12-12).
 @Suite("Safety policy: driver question")
 struct DriverQuestionPolicyTests {
     let catalog = ServiceCatalog.standard
@@ -51,43 +51,69 @@ struct DriverQuestionPolicyTests {
         }
     }
 
-    @Test("A declared passenger still cannot open video while driving in this version")
-    func passengerStillBlocked() {
+    @Test("A declared passenger opens every service while driving; nothing else changes")
+    func passengerOpensEverythingWhileDriving() {
         for service in catalog.services {
             for state in states {
-                #expect(
-                    SafetyPolicy.decision(for: service, drivingState: state, occupant: .passenger, asksIfDriver: true)
-                        == SafetyPolicy.decision(for: service, drivingState: state),
-                    "\(service.id) \(state)"
-                )
+                let result = SafetyPolicy.decision(for: service, drivingState: state, occupant: .passenger, asksIfDriver: true)
+                if state == .driving {
+                    #expect(result == .proceed, "\(service.id)")
+                } else {
+                    // Passenger mode exists only during a drive: parked and
+                    // unknown keep their 0.1.x result (unknown asks to confirm parked).
+                    #expect(result == SafetyPolicy.decision(for: service, drivingState: state), "\(service.id) \(state)")
+                }
             }
         }
     }
 
-    @Test("The shipped passenger-viewing switch is off until the owner approves a legal review")
-    func passengerSwitchIsOff() {
-        #expect(SafetyPolicy.passengerVideoWhileDrivingEnabled == false)
+    @Test("Passenger viewing is on (owner decision of 2026-12-12)")
+    func passengerSwitchIsOn() {
+        #expect(SafetyPolicy.passengerVideoWhileDrivingEnabled == true)
     }
 
-    @Test("If the switch were ever turned on, only 'passenger + video + driving' would change")
-    func switchOnChangesOnlyOneCase() {
+    @Test("The switch changes only 'passenger + video + driving', and never the driver", arguments: [false, true])
+    func switchChangesOnlyThePassengerCase(enabled: Bool) {
         for service in catalog.services {
             for state in states {
                 let legacy = SafetyPolicy.decision(for: service, drivingState: state)
-                let on = SafetyPolicy.decision(
-                    for: service, drivingState: state, occupant: .passenger, asksIfDriver: true, passengerVideoEnabled: true
+                let passenger = SafetyPolicy.decision(
+                    for: service, drivingState: state, occupant: .passenger, asksIfDriver: true, passengerVideoEnabled: enabled
                 )
-                if service.drivingUsage == .parkedOnly && state == .driving {
-                    #expect(on == .proceed, "\(service.id)")
+                if enabled && service.drivingUsage == .parkedOnly && state == .driving {
+                    #expect(passenger == .proceed, "\(service.id)")
                 } else {
-                    #expect(on == legacy, "\(service.id) \(state)")
+                    #expect(passenger == legacy, "\(service.id) \(state)")
                 }
-                // With the question off, the switch has no effect at all.
-                let questionOff = SafetyPolicy.decision(
-                    for: service, drivingState: state, occupant: .passenger, asksIfDriver: false, passengerVideoEnabled: true
+                // The driver, and anyone with the question off, keep the 0.1.x
+                // result whatever the switch says: video blocked while driving.
+                let driver = SafetyPolicy.decision(
+                    for: service, drivingState: state, occupant: .driver, asksIfDriver: true, passengerVideoEnabled: enabled
                 )
-                #expect(questionOff == legacy, "\(service.id) \(state)")
+                #expect(driver == legacy, "\(service.id) \(state)")
+                for occupant in [OccupantDeclaration.unanswered, .driver, .passenger] {
+                    let questionOff = SafetyPolicy.decision(
+                        for: service, drivingState: state, occupant: occupant, asksIfDriver: false, passengerVideoEnabled: enabled
+                    )
+                    #expect(questionOff == legacy, "\(service.id) \(state) \(occupant)")
+                }
+                // Nobody answered yet: ask first, never open.
+                let unanswered = SafetyPolicy.decision(
+                    for: service, drivingState: state, occupant: .unanswered, asksIfDriver: true, passengerVideoEnabled: enabled
+                )
+                #expect(unanswered != .proceed || legacy == .proceed, "\(service.id) \(state)")
             }
+        }
+    }
+
+    @Test("Video while driving is blocked for the driver: the one rule no switch changes")
+    func driverVideoWhileDrivingIsBlocked() {
+        for service in catalog.services where service.drivingUsage == .parkedOnly {
+            #expect(SafetyPolicy.decision(for: service, drivingState: .driving) == .blockedWhileDriving, "\(service.id)")
+            #expect(
+                SafetyPolicy.decision(for: service, drivingState: .driving, occupant: .driver, asksIfDriver: true) == .blockedWhileDriving,
+                "\(service.id)"
+            )
         }
     }
 }
@@ -179,37 +205,47 @@ struct PassengerModeTests {
         #expect(opener.calls.isEmpty)
     }
 
-    @Test("A confirmed passenger enters passenger mode, but video stays blocked in this version")
-    func confirmedPassengerStillBlocked() async throws {
-        let opener = MockOpener(succeeding: ["https://www.youtube.com/", "https://www.tiktok.com/"])
+    @Test("A confirmed passenger opens the tapped video at once, and every later one without a question")
+    func confirmedPassengerOpensVideo() async {
+        let videoLinks: Set<String> = [
+            "https://www.youtube.com/", "https://www.tiktok.com/", "https://www.netflix.com/", "https://13tv.co.il/tv-guide/",
+        ]
+        let opener = MockOpener(succeeding: videoLinks)
         let monitor = ManualDrivingMonitor()
         let model = makeModel(opener: opener, monitor: monitor)
         monitor.report(.driving)
         let youtube = catalog.required(.youtube)
         await model.select(youtube)
+        #expect(opener.calls.isEmpty)
         await model.answerDriverQuestion(youtube, isDriver: false)
+        // "No" alone opens nothing: the passenger confirms first.
+        #expect(opener.calls.isEmpty)
         await model.confirmPassenger(youtube)
 
         #expect(model.isPassengerMode)
         #expect(model.occupant == .passenger)
-        #expect(model.notice?.kind == .passengerViewingUnavailable(.youtube))
-        let notice = try #require(model.notice)
-        #expect(notice.blockedService == .youtube)
-        #expect(notice.message.contains("בדיקה משפטית"))
-        #expect(notice.message.contains("Waze"))
-        #expect(opener.calls.isEmpty)
-
-        // Another video tap in passenger mode: no new question, still blocked.
-        model.notice = nil
-        await model.select(catalog.required(.tiktok))
+        #expect(model.notice == nil)
         #expect(model.pendingDriverQuestion == nil)
-        #expect(model.notice?.kind == .passengerViewingUnavailable(.tiktok))
-        #expect(opener.calls.isEmpty)
+        #expect(model.pendingPassengerConfirmation == nil)
+        #expect(opener.calls.map(\.url) == [url("https://www.youtube.com/")])
+
+        // The other three video services: no new question, no notice, opened.
+        for id in [ServiceID.tiktok, .netflix, .channel13] {
+            await model.select(catalog.required(id))
+            #expect(model.pendingDriverQuestion == nil, "\(id)")
+            #expect(model.pendingPassengerConfirmation == nil, "\(id)")
+            #expect(model.pendingParkedConfirmation == nil, "\(id)")
+            #expect(model.notice == nil, "\(id)")
+        }
+        #expect(opener.calls.map(\.url) == [
+            url("https://www.youtube.com/"), url("https://www.tiktok.com/"),
+            url("https://www.netflix.com/"), url("https://13tv.co.il/tv-guide/"),
+        ])
     }
 
     @Test("Navigation opens while driving with no question, for the driver and in passenger mode")
     func navigationNeverAsks() async {
-        let opener = MockOpener(succeeding: ["https://waze.com/ul"])
+        let opener = MockOpener(succeeding: ["https://waze.com/ul", "https://www.youtube.com/"])
         let monitor = ManualDrivingMonitor()
         let model = makeModel(opener: opener, monitor: monitor)
         monitor.report(.driving)
@@ -221,10 +257,9 @@ struct PassengerModeTests {
         await model.select(youtube)
         await model.answerDriverQuestion(youtube, isDriver: false)
         await model.confirmPassenger(youtube)
-        model.notice = nil
         await model.select(catalog.required(.waze))
         #expect(model.notice == nil)
-        #expect(opener.calls.count == 2)
+        #expect(opener.calls.map(\.url) == [url("https://waze.com/ul"), url("https://www.youtube.com/"), url("https://waze.com/ul")])
     }
 
     @Test("The end of the drive forgets the answer, so the next drive asks again", arguments: [DrivingState.unknown, .parked])
@@ -266,23 +301,26 @@ struct PassengerModeTests {
         #expect(opener.calls.isEmpty)
     }
 
-    @Test("'I am the driver' ends passenger mode at once")
+    @Test("'I am the driver' ends passenger mode at once and locks video again without asking")
     func declareDriverEndsPassengerMode() async {
+        let opener = MockOpener(succeeding: ["https://www.youtube.com/"])
         let monitor = ManualDrivingMonitor()
-        let model = makeModel(monitor: monitor)
+        let model = makeModel(opener: opener, monitor: monitor)
         monitor.report(.driving)
         let youtube = catalog.required(.youtube)
         await model.select(youtube)
         await model.answerDriverQuestion(youtube, isDriver: false)
         await model.confirmPassenger(youtube)
         #expect(model.isPassengerMode)
+        #expect(opener.calls.count == 1)
 
         model.declareDriver()
         #expect(!model.isPassengerMode)
         #expect(model.occupant == .driver)
-        model.notice = nil
         await model.select(youtube)
+        #expect(model.pendingDriverQuestion == nil)
         #expect(model.notice?.kind == .blockedWhileDriving(.youtube))
+        #expect(opener.calls.count == 1)
     }
 
     @Test("Turning the question off ends passenger mode and blocks video without asking")
@@ -384,9 +422,9 @@ struct ThemeSafetyTests {
         #expect(second.theme == theme)
     }
 
-    @Test("Every design gives the same results for video and navigation while driving and when unknown", arguments: AppTheme.allCases)
+    @Test("Every design gives the same results for video and navigation, for the driver and the passenger", arguments: AppTheme.allCases)
     func sameSafetyInEveryTheme(theme: AppTheme) async {
-        let opener = MockOpener(succeeding: ["https://waze.com/ul"])
+        let opener = MockOpener(succeeding: ["https://waze.com/ul", "https://www.youtube.com/", "https://www.tiktok.com/"])
         let monitor = ManualDrivingMonitor()
         let model = HomeViewModel(
             catalog: catalog, store: InMemoryPreferencesStore(), opener: opener, browser: MockBrowser(), drivingMonitor: monitor
@@ -407,13 +445,19 @@ struct ThemeSafetyTests {
         await model.select(catalog.required(.waze))
         #expect(opener.calls.map(\.url) == [url("https://waze.com/ul")])
 
-        // A passenger in any design is still blocked.
+        // A passenger in any design opens video.
         let youtube = catalog.required(.youtube)
         await model.select(youtube)
         await model.answerDriverQuestion(youtube, isDriver: false)
         await model.confirmPassenger(youtube)
-        #expect(model.notice?.kind == .passengerViewingUnavailable(.youtube))
-        #expect(opener.calls.count == 1)
+        #expect(model.notice == nil)
+        #expect(opener.calls.map(\.url) == [url("https://waze.com/ul"), url("https://www.youtube.com/")])
+
+        // "I am the driver" in any design locks video again.
+        model.declareDriver()
+        await model.select(catalog.required(.tiktok))
+        #expect(model.notice?.kind == .blockedWhileDriving(.tiktok))
+        #expect(opener.calls.count == 2)
     }
 
     @Test("The six services, their order and links do not depend on the design", arguments: AppTheme.allCases)

@@ -8,6 +8,11 @@ struct NivCarMediaApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView(model: model)
+                .overlay(alignment: .bottomLeading) {
+                    if AppEnvironment.isUITesting {
+                        UITestLaunchProbe()
+                    }
+                }
                 .preferredColorScheme(.dark)
                 // The product is Hebrew-first; force RTL even if the device language is English.
                 .environment(\.layoutDirection, .rightToLeft)

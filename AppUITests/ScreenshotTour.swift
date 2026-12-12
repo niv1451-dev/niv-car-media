@@ -196,8 +196,9 @@ final class ScreenshotTour: XCTestCase {
         try snap("19-driver-video-blocked", to: dir)
         app.buttons["safety.close"].tap()
 
-        // A passenger: confirmation, video still blocked, passenger mode on the home screen.
-        app = launch(["-uiTesting", "-uiTestingDriving"])
+        // A passenger, with the real in-app browser and a simulated drive: the
+        // confirmation, then YouTube opens (the YouTube app is not installed).
+        app = launch(["-uiTesting", "-uiTestingDriving", "-uiTestingRealOpen"])
         XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 15))
         app.buttons["tile.youtube"].tap()
         XCTAssertTrue(app.buttons["driver.no"].waitForExistence(timeout: 5))
@@ -205,11 +206,25 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 5))
         try snap("20-passenger-confirm", to: dir)
         app.buttons["passenger.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["safety.title"].waitForExistence(timeout: 5))
-        try snap("21-passenger-video-still-blocked", to: dir)
-        app.buttons["safety.close"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 5))
-        try snap("22-passenger-mode-home", to: dir)
+        waitForPageContent("YouTube")
+        try snap("21-passenger-youtube-opens-while-driving", to: dir)
+
+        // Passenger mode on the home screen of every design: video unlocked,
+        // the passenger bar with "I am the driver" on top.
+        for (index, design) in designs.enumerated() {
+            app = launch(["-uiTesting", "-uiTestingDriving", "-uiTestingTheme", design])
+            XCTAssertTrue(app.buttons["tile.netflix"].waitForExistence(timeout: 15))
+            app.buttons["tile.netflix"].tap()
+            XCTAssertTrue(app.buttons["driver.no"].waitForExistence(timeout: 5))
+            app.buttons["driver.no"].tap()
+            XCTAssertTrue(app.buttons["passenger.confirm"].waitForExistence(timeout: 5))
+            app.buttons["passenger.confirm"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["passenger.confirm"].waitForNonExistence(timeout: 8))
+            pause(1)
+            let letter = ["a", "b", "c", "d"][index]
+            try snap("22\(letter)-\(design)-passenger", to: dir)
+        }
 
         // The same question in the sport design, to show the sheet follows the design.
         app = launch(["-uiTesting", "-uiTestingDriving", "-uiTestingTheme", "corsa"])
