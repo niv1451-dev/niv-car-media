@@ -80,7 +80,9 @@ private struct ArrangeRow: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(isFavorite ? Text("הסר מהמועדפים") : Text("הוסף למועדפים"))
+            .accessibilityLabel(isFavorite ? Text("הסר את \(service.displayName) מהמועדפים") : Text("הוסף את \(service.displayName) למועדפים"))
+            .accessibilityAddTraits(isFavorite ? .isSelected : [])
+            .accessibilityIdentifier("arrange.favorite.\(service.id.rawValue)")
 
             Button(action: onToggleVisible) {
                 Image(systemName: isVisible ? "eye" : "eye.slash")
@@ -88,7 +90,7 @@ private struct ArrangeRow: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(isVisible ? Text("הסתר ממסך הבית") : Text("הצג במסך הבית"))
+            .accessibilityLabel(isVisible ? Text("הסתר את \(service.displayName) ממסך הבית") : Text("הצג את \(service.displayName) במסך הבית"))
             .accessibilityIdentifier("arrange.visibility.\(service.id.rawValue)")
         }
         // No identifier on the HStack itself: SwiftUI would push it down to the

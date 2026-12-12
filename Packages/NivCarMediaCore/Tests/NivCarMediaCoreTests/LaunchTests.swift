@@ -135,6 +135,24 @@ struct LaunchExecutorTests {
         #expect(opener.calls.last?.universalLinksOnly == false)
     }
 
+    @Test("An in-app browser step with a non-web address fails instead of crashing")
+    func nonWebInAppBrowserStep() async {
+        let opener = MockOpener()
+        let outcome = await LaunchExecutor(opener: opener).execute([
+            .inAppBrowser(url("youtube://watch")),
+            .inAppBrowser(url("https:no-host")),
+        ])
+        #expect(outcome == .failed(attempted: [url("youtube://watch"), url("https:no-host")]))
+        #expect(opener.calls.isEmpty)
+    }
+
+    @Test("Every shipped web address is a page the in-app browser can show")
+    func catalogWebAddressesAreWebPages() {
+        for service in ServiceCatalog.standard.services {
+            #expect(service.webURL.isWebPage, "\(service.id)")
+        }
+    }
+
     @Test("An empty plan fails")
     func emptyPlan() async {
         #expect(await LaunchExecutor(opener: MockOpener()).execute([]) == .failed(attempted: []))

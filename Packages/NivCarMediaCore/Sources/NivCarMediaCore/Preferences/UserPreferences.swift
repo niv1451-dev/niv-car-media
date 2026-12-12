@@ -82,9 +82,11 @@ extension UserPreferences: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = UserPreferences()
 
+        // Element by element: one bad entry (a number, null, an unknown ID)
+        // must not throw away the rest of the user's list.
         func ids(_ key: CodingKeys) -> [ServiceID] {
-            let raw = (try? container.decodeIfPresent([String].self, forKey: key)) ?? nil
-            return (raw ?? []).compactMap(ServiceID.init(rawValue:))
+            let raw = (try? container.decodeIfPresent([LossyServiceID].self, forKey: key)) ?? nil
+            return (raw ?? []).compactMap(\.id)
         }
         func value<T: Decodable>(_ type: T.Type, _ key: CodingKeys, _ fallback: T) -> T {
             ((try? container.decodeIfPresent(type, forKey: key)) ?? nil) ?? fallback
@@ -101,6 +103,16 @@ extension UserPreferences: Codable {
             showSafetyNotice: value(Bool.self, .showSafetyNotice, defaults.showSafetyNotice),
             hapticsEnabled: value(Bool.self, .hapticsEnabled, defaults.hapticsEnabled)
         )
+    }
+
+    /// Decodes any JSON value without throwing; only a known service ID string yields an ID.
+    private struct LossyServiceID: Decodable {
+        let id: ServiceID?
+
+        init(from decoder: any Decoder) {
+            let raw = try? decoder.singleValueContainer().decode(String.self)
+            id = raw.flatMap(ServiceID.init(rawValue:))
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {

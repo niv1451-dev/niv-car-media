@@ -1,15 +1,20 @@
 # מה אפשר ב-Windows, מה מחייב Mac, ואיך עושים Build בענן
 
 ## תמיכה במכשירים
-- יעד האפליקציה מוגדר כעת ל-iPhone ול-iPad (`TARGETED_DEVICE_FAMILY = 1,2`).
-- מסך הבית משתמש בגריד אדפטיבי ובמגבלת רוחב תוכן כדי לנצל מסכים רחבים בלי למתוח את האריחים.
-- שינוי הגדרת היעד אינו תחליף לבדיקת ממשק: יש להריץ את בדיקות ה-UI על סימולטור iPhone ועל סימולטור iPad ב-Xcode לפני הפצה.
+- יעד האפליקציה מוגדר ל-iPhone ול-iPad (`TARGETED_DEVICE_FAMILY = 1,2`).
+- ב-iPad מוגדרים ארבעת הכיוונים (`UISupportedInterfaceOrientations~ipad`). App Store Connect דורש זאת מאפליקציית iPad שתומכת בריבוי משימות.
+- מסך הבית משתמש בגריד אדפטיבי ובמגבלת רוחב תוכן, כדי לנצל מסכים רחבים בלי למתוח את האריחים.
+- הגדרת היעד אינה תחליף לבדיקת ממשק. לפני הפצה צריך להריץ את בדיקות ה-UI גם על סימולטור iPad:
+  ```bash
+  SIMULATOR_FAMILY=iPad scripts/ci-ios-test.sh
+  ```
 
 ## מה אפשר לעשות ב-Windows
 | משימה | איך |
 |---|---|
 | לערוך את כל הקוד | VS Code עם התוסף Swift (swiftlang.swift-vscode), או Cursor |
-| להריץ את 55 בדיקות הליבה | **מומלץ:** WSL2 עם Ubuntu ו-Swift ל-Linux, ואז `scripts/test-core.sh`. בסביבת הבדיקה הנוכחית `swift build` עובר, אך `swift test` נתקע בקישור `libswiftObservation`; ה-workflow עודכן ל-Swift 6.4.3 על Ubuntu כדי להריץ את הבדיקות בסביבת Linux תואמת יותר. יש להמתין להרצת CI בפועל לפני שמאשרים הצלחה. **חלופה:** Swift ל-Windows (דורש Visual Studio Build Tools), ואז `scripts/test-core.ps1` |
+| לבדוק שהפרויקט שלם ותקין | `scripts/verify-project.ps1`. רק קורא, לא משנה קבצים. הוראות בעברית: [WINDOWS.md](WINDOWS.md) |
+| להריץ את 97 בדיקות הליבה | **מומלץ:** WSL2 עם Ubuntu ו-Swift ל-Linux, ואז `scripts/test-core.sh`. **חלופה:** Swift ל-Windows (דורש Visual Studio Build Tools), ואז `scripts/verify-project.ps1` או `scripts/test-core.ps1`. הבדיקות עברו על Swift 6.4.4 ב-Linux (12.12.2026). על Windows הן עוד לא הורצו בפועל |
 | לשנות שירותים, קישורים, צבעים ותיאורים | `Packages/NivCarMediaCore/Sources/NivCarMediaCore/Domain/ServiceCatalog.swift`. הבדיקות יתפסו טעויות |
 | לשנות את הגדרות הפרויקט | `project.yml` |
 | לפתח את האתר (PWA) | Node.js ו-Vercel CLI |

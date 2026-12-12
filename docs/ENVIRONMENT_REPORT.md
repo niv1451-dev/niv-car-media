@@ -7,7 +7,9 @@
 
 לכן:
 - **מחשב ה-Windows שלך לא נבדק עדיין.** הכנתי סקריפט קריאה-בלבד שמפיק את הדוח: `scripts/check-env.ps1`.
-- הקוד נבנה בקונטיינר Linux. בבדיקה הנוכחית (Swift 6.2.1) `swift build` עובר, אך הרצת `swift test` נעצרת בשלב קישור של `libswiftObservation`. לכן עדכנתי את CI ל-Swift 6.4.3 על Ubuntu, ויש לאמת את 55 הבדיקות בהרצת CI בפועל לפני שמסתמכים עליהן.
+- הקוד נבנה ונבדק בקונטיינר Linux עם Swift 6.4.4.
+- **עדכון 12.12.2026 (ביקורת הנדסית):** כל 97 בדיקות הליבה הורצו בפועל על Swift 6.4.4 ועברו. גרסאות 0.1.1–0.1.12 דיווחו על כשל קישור של `libswiftObservation` בסביבה עם Swift 6.2.1. זו הייתה סביבה אחרת, והכשל לא שוחזר כאן. ה-CI משתמש ב-`swift:6.4.3-noble`. וידאתי שהתג הזה קיים ב-Docker Hub.
+- לבדיקת הפרויקט עצמו ב-Windows יש סקריפט נפרד: `scripts/verify-project.ps1`, עם הוראות בעברית ב-[WINDOWS.md](WINDOWS.md).
 
 ### איך להריץ את הבדיקה ב-Windows
 1. פתח PowerShell בתיקיית הפרויקט.
@@ -15,7 +17,7 @@
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 ```
-3. הדוח נשמר ב-`env-report.txt`. שלח לי אותו.
+3. הדוח נשמר ב-`env-report.txt` בתיקייה שממנה הרצת את הסקריפט. אם כבר יש קובץ בשם הזה, הוא נדרס. Git מתעלם מהקובץ. שלח לי אותו.
 
 **מה הסקריפט בודק** (בלי לשנות שום דבר):
 - מערכת הפעלה, זיכרון ודיסקים
@@ -34,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 | Claude Code | 2.1.345 |
 | GitHub CLI | 2.89.0 |
 | Python | 3.13.18, עם Pillow 12.3 |
-| **Swift** | **6.4.4** היה בסשן Claude המקורי; בסביבת הביקורת הנוכחית מותקן Swift 6.2.1 |
+| **Swift** | **6.4.4**. כל 97 בדיקות הליבה עברו עליו (12.12.2026) |
 | **XcodeGen** | **2.49.1**. נבנה מקוד מקור בסשן, כדי לאמת את `project.yml` |
 | **PowerShell** | **7.7.1**. הותקן בסשן, כדי לבדוק את סקריפטי ה-Windows |
 | Xcode / iOS SDK | **לא קיים ולא יכול להתקיים**, כי הם רצים רק על macOS |
@@ -56,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 |---|---|---|
 | Git | ניהול גרסאות | חובה |
 | VS Code עם התוסף Swift | עריכת הקוד | מומלץ |
-| WSL2 עם Ubuntu ו-Swift 6.x | הרצת 55 בדיקות הליבה ב-Windows | מומלץ |
+| WSL2 עם Ubuntu ו-Swift 6.x | הרצת 97 בדיקות הליבה ב-Windows | מומלץ |
 | Node.js ו-Vercel CLI | פיתוח האתר | רק לאתר |
 | חשבון GitHub עם ריפו לפרויקט | גיבוי, CI ו-Build בענן | חובה, להמשך |
 | Apple Developer Program | TestFlight והתקנה באייפון בלי Mac | **בתשלום: 99$ לשנה. לא בוצע** |

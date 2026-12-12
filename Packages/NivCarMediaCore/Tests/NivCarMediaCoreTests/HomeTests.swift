@@ -81,7 +81,9 @@ struct HomeStateTests {
     func movingHiddenAndAccessibilityBounds() {
         var state = HomeState(catalog: catalog, preferences: nil)
         state.setHidden(.tiktok, true)
-        state.moveServices(fromOffsets: IndexSet(integer: 4), toOffset: 0)
+        // Catalog order: youtube 0, waze 1, maps 2, tiktok 3, netflix 4, channel13 5.
+        // (0.1.8 used index 4, which is Netflix, so this test never passed.)
+        state.moveServices(fromOffsets: IndexSet(integer: 3), toOffset: 0)
         #expect(state.preferences.order.first == .tiktok)
         #expect(state.isHidden(.tiktok))
         state.moveService(.tiktok, by: -100)
@@ -102,6 +104,34 @@ struct HomeStateTests {
         #expect(state.preferences.filter == .favorites)
         #expect(state.visibleServices.map(\.id) == [.waze, .netflix])
     }
+
+    @Test("Empty home screen explains why: no favorites, hidden favorites, or everything hidden")
+    func emptyReasons() {
+        var state = HomeState(catalog: catalog, preferences: nil)
+        #expect(state.emptyReason == nil)
+
+        state.setFilter(.favorites)
+        #expect(state.emptyReason == .noFavorites)
+
+        state.toggleFavorite(.waze)
+        #expect(state.emptyReason == nil)
+        state.setHidden(.waze, true)
+        #expect(state.emptyReason == .favoritesHidden)
+
+        state.setFilter(.all)
+        #expect(state.emptyReason == nil)
+        for id in catalog.ids { state.setHidden(id, true) }
+        #expect(state.emptyReason == .allHidden)
+    }
+
+    @Test("Favorites and hidden lists follow the display order after a move")
+    func listsFollowOrder() {
+        var state = HomeState(catalog: catalog, preferences: nil)
+        state.toggleFavorite(.youtube)
+        state.toggleFavorite(.channel13)
+        state.moveServices(fromOffsets: IndexSet(integer: 5), toOffset: 0)
+        #expect(state.preferences.favorites == [.channel13, .youtube])
+    }
 }
 
 @Suite("Home view model")
@@ -113,9 +143,13 @@ struct HomeViewModelTests {
         store: InMemoryPreferencesStore = InMemoryPreferencesStore(),
         opener: any URLOpening = MockOpener(),
         browser: MockBrowser = MockBrowser(),
-        feedback: MockFeedback = MockFeedback()
+        feedback: MockFeedback = MockFeedback(),
+        drivingMonitor: any DrivingStateMonitoring = NoDrivingMonitor()
     ) -> HomeViewModel {
-        HomeViewModel(catalog: catalog, store: store, opener: opener, browser: browser, feedback: feedback)
+        HomeViewModel(
+            catalog: catalog, store: store, opener: opener, browser: browser,
+            feedback: feedback, drivingMonitor: drivingMonitor
+        )
     }
 
     @Test("Navigation opens immediately in the native app when installed")
@@ -302,5 +336,177 @@ struct HomeViewModelTests {
         model.resetAllSettings()
         #expect(model.preferences == UserPreferences.defaults(for: catalog))
         #expect(store.stored == UserPreferences.defaults(for: catalog))
+    }
+
+    // MARK: Driving monitor wiring
+
+    @Test("Monitoring follows the foreground state and is never started twice")
+    func monitoringLifecycle() {
+        let monitor = ManualDrivingMonitor()
+        let model = makeModel(drivingMonitor: monitor)
+        #expect(!monitor.isRunning)
+
+        model.setDrivingMonitoringActive(true)
+        model.setDrivingMonitoringActive(true)
+        #expect(monitor.startCount == 1 && monitor.isRunning)
+
+        monitor.report(.driving)
+        #expect(model.drivingState == .driving)
+
+        model.setDrivingMonitoringActive(false)
+        model.setDrivingMonitoringActive(false)
+        #expect(monitor.stopCount == 1 && !monitor.isRunning)
+
+        model.setDrivingMonitoringActive(true)
+        #expect(monitor.startCount == 2)
+    }
+
+    @Test("Driving reported by the monitor blocks video and lets navigation through")
+    func monitorDrivingBlocksVideo() async {
+        let opener = MockOpener(succeeding: ["https://waze.com/ul"])
+        let model = makeModel(opener: opener, drivingMonitor: FixedDrivingMonitor(.driving))
+        model.setDrivingMonitoringActive(true)
+
+        await model.select(catalog.required(.youtube))
+        #expect(model.notice?.kind == .blockedWhileDriving(.youtube))
+        #expect(model.pendingParkedConfirmation == nil)
+
+        model.notice = nil
+        await model.select(catalog.required(.waze))
+        #expect(model.notice == nil)
+        #expect(opener.calls.map(\.url) == [url("https://waze.com/ul")])
+    }
+
+    @Test("Driving that starts while the parked dialog is open cancels it, through the monitor")
+    func monitorCancelsOpenDialog() async {
+        let monitor = ManualDrivingMonitor()
+        let opener = MockOpener(succeeding: ["https://www.tiktok.com/"])
+        let model = makeModel(opener: opener, drivingMonitor: monitor)
+        model.setDrivingMonitoringActive(true)
+        let tiktok = catalog.required(.tiktok)
+
+        await model.select(tiktok)
+        #expect(model.isConfirmingParked)
+        monitor.report(.driving)
+        #expect(!model.isConfirmingParked)
+        #expect(model.notice?.kind == .blockedWhileDriving(.tiktok))
+
+        // A late tap on the (already dismissed) confirm button still opens nothing.
+        await model.confirmParked(tiktok)
+        #expect(opener.calls.isEmpty)
+    }
+
+    @Test("Motion returning to unknown asks for confirmation again instead of assuming parked")
+    func unknownAfterDrivingStillAsks() async {
+        let monitor = ManualDrivingMonitor()
+        let model = makeModel(drivingMonitor: monitor)
+        model.setDrivingMonitoringActive(true)
+        monitor.report(.driving)
+        monitor.report(.unknown)
+        await model.select(catalog.required(.netflix))
+        #expect(model.pendingParkedConfirmation?.id == .netflix)
+    }
+
+    @Test("The blocked-while-driving message names the service and points to navigation")
+    func blockedMessageIsClear() async throws {
+        let model = makeModel(drivingMonitor: FixedDrivingMonitor(.driving))
+        model.setDrivingMonitoringActive(true)
+        await model.select(catalog.required(.channel13))
+        let notice = try #require(model.notice)
+        #expect(notice.message.contains("ערוץ 13"))
+        #expect(notice.message.contains("Waze"))
+    }
+
+    // MARK: Launch failures and double opens
+
+    @Test("If the in-app browser cannot be shown, the user gets a message instead of nothing")
+    func browserFailureNotice() async {
+        let browser = MockBrowser()
+        browser.canPresent = false
+        let model = makeModel(browser: browser)
+        await model.select(catalog.required(.waze))
+        #expect(model.notice?.kind == .openFailed(.waze))
+        #expect(!model.isLaunching)
+    }
+
+    @Test("A malformed fallback address fails cleanly without reaching the browser")
+    func malformedFallback() async throws {
+        let broken = MediaService(
+            id: .waze, displayName: "Waze", subtitle: "ניווט", category: .navigation,
+            drivingUsage: .allowedWhileDriving,
+            webURL: try #require(URL(string: "notaweb:page")),
+            appLinks: [], appStoreID: nil, webFallbackUsable: true,
+            brand: catalog.required(.waze).brand
+        )
+        let browser = MockBrowser()
+        let model = HomeViewModel(
+            catalog: ServiceCatalog(services: [broken]), store: InMemoryPreferencesStore(),
+            opener: MockOpener(), browser: browser
+        )
+        await model.select(broken)
+        #expect(browser.presented.isEmpty)
+        #expect(model.notice?.kind == .openFailed(.waze))
+    }
+
+    @Test("Confirming twice while the first launch is still switching apps opens once")
+    func doubleConfirmOpensOnce() async {
+        let opener = GatedOpener()
+        let model = makeModel(opener: opener)
+        let youtube = catalog.required(.youtube)
+        await model.select(youtube)
+
+        let first = Task { await model.confirmParked(youtube) }
+        await opener.waitUntilCalled()
+        await model.confirmParked(youtube)
+        #expect(opener.callCount == 1)
+
+        opener.release(result: true)
+        await first.value
+    }
+
+    @Test("After an app opens, the home screen is left clean for when the user returns")
+    func cleanStateAfterOpen() async {
+        let opener = MockOpener(succeeding: ["https://www.youtube.com/"])
+        let model = makeModel(opener: opener)
+        let youtube = catalog.required(.youtube)
+        await model.select(youtube)
+        await model.confirmParked(youtube)
+        #expect(opener.calls.count == 1)
+        #expect(!model.isLaunching)
+        #expect(model.pendingParkedConfirmation == nil)
+        #expect(model.notice == nil)
+    }
+
+    // MARK: Empty state
+
+    @Test("Show all leaves the favorites filter and is saved")
+    func showAllFromEmptyState() {
+        let store = InMemoryPreferencesStore()
+        let model = makeModel(store: store)
+        model.filter = .favorites
+        #expect(model.emptyReason == .noFavorites)
+        model.showAllServices()
+        #expect(model.emptyReason == nil)
+        #expect(store.stored?.filter == .all)
+    }
+
+    @Test("Hidden services, order, filter and every setting survive a relaunch")
+    func fullRelaunch() {
+        let store = InMemoryPreferencesStore()
+        let first = makeModel(store: store)
+        first.toggleFavorite(.waze)
+        first.setHidden(.tiktok, true)
+        first.moveService(.netflix, by: -4)
+        first.filter = .favorites
+        first.openMode = .systemBrowser
+        first.showClock = false
+        first.showSafetyNotice = false
+        first.hapticsEnabled = false
+
+        let second = makeModel(store: store)
+        #expect(second.preferences == first.preferences)
+        #expect(second.allServicesInOrder.first?.id == .netflix)
+        #expect(second.isHidden(.tiktok))
+        #expect(second.visibleServices.map(\.id) == [.waze])
     }
 }

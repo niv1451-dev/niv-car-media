@@ -41,9 +41,23 @@ public struct LaunchExecutor {
                     return .openedExternally(url)
                 }
             case let .inAppBrowser(url):
+                // The in-app browser can only show web pages. A malformed or
+                // non-web address counts as a failed step instead of a crash.
+                guard url.isWebPage else {
+                    attempted.append(url)
+                    continue
+                }
                 return .presentInAppBrowser(url)
             }
         }
         return .failed(attempted: attempted)
+    }
+}
+
+extension URL {
+    /// An http(s) address with a host: the only kind SFSafariViewController accepts.
+    public var isWebPage: Bool {
+        guard let scheme = scheme?.lowercased(), scheme == "https" || scheme == "http" else { return false }
+        return !(host ?? "").isEmpty
     }
 }

@@ -16,7 +16,10 @@
 
 - **הקישורים שמסומנים "לא מתועד":** `youtube://`, `nflx://`, Universal Links של TikTok, Netflix וערוץ 13. אם אחד מהם לא עובד, מעדכנים את `ServiceCatalog.swift` ומריצים את הבדיקות.
 - **מצב "בדפדפן בתוך NIV CAR MEDIA":** כל אתר נפתח בתוך האפליקציה, וכפתור הסגירה מחזיר למסך הבית.
-- **מצב "ב-Safari":** האתר נפתח ב-Safari.
+- **מצב "ב-Safari":** האתר נפתח ב-Safari. Netflix נפתחת באפליקציה, או ב-App Store אם היא לא מותקנת.
+- [ ] **הקשה כפולה מהירה** על אריח: נפתח רק עותק אחד של האפליקציה או של הדפדפן הפנימי.
+- [ ] **חזרה מהאפליקציה שנפתחה** (החלקה או כפתור "חזרה" בפינה): מסך הבית מוצג, בלי דיאלוג או הודעה שנשארו פתוחים, והקשה נוספת עובדת.
+- [ ] **בלי אינטרנט** (מצב טיסה), במצב "בדפדפן בתוך NIV CAR MEDIA": הדפדפן הפנימי מציג את דף השגיאה של Safari, והאפליקציה לא קורסת.
 
 ## ב. בטיחות
 - [ ] הקשה על YouTube, TikTok, Netflix או ערוץ 13 במצב רכב לא ידוע מציגה בקשת אישור מפורשת שהרכב חונה.
@@ -33,11 +36,15 @@
 - [ ] **סגירה מלאה של האפליקציה ופתיחה מחדש:** המועדפים, הסדר, ההסתרה וההגדרות נשמרו.
 - [ ] "איפוס כל ההגדרות" מחזיר את מצב ברירת המחדל.
 
+- [ ] מסנן "מועדפים ★" בלי מועדפים: מוצגת הודעה עם הכפתור "הצג את כל האפליקציות", והוא מחזיר את כל האריחים.
+- [ ] הסתרת כל השירותים: מוצגת הודעה עם הכפתור "פתח את מסך הסידור".
+
 ## ד. תצוגה ונגישות
 - [ ] אנכי ואופקי: הגריד מסתדר, ושום דבר לא נחתך.
 - [ ] גודל טקסט מקסימלי (הגדרות ← נגישות ← תצוגה וגודל טקסט): הטקסט קריא ואין חפיפות.
 - [ ] VoiceOver: כל אריח מוקרא בשם ובתיאור, וכפתור המועדף מוקרא בנפרד.
 - [ ] השעון מתעדכן ומוצג בפורמט 24 שעות.
+- [ ] **iPad** (אם יש): ארבעת הכיוונים, כולל הפוך, ותצוגה מפוצלת (Split View). הגריד מתאים את עצמו ואין כפתורים חופפים.
 
 ## ה. ברכב (Seat Ateca 2020, CarPlay אלחוטי)
 - [ ] Waze ו-Google Maps מופיעות ב-CarPlay (האפליקציות שלהן) ועובדות.
@@ -47,22 +54,27 @@
   3. בדוק אם מסך הרכב מופיע. תעד את התוצאה ב-[CARPLAY.md](CARPLAY.md), סעיף 5.
 - [ ] NIV CAR MEDIA **לא** מופיעה ב-CarPlay. זה צפוי ונכון.
 
+## ו. זיהוי נסיעה (Core Motion)
+את הבדיקות האלה אפשר לסמן כעוברות **רק** על iPhone אמיתי וברכב אמיתי. סימולטור או בדיקות Linux לא מספיקים.
 
-## Core Motion safety checks (0.1.4)
+**הרשאה**
+- [ ] בפתיחה הראשונה מופיעה בקשת הרשאה ל"תנועה וכושר", והטקסט שלה ברור.
+- [ ] אם ההרשאה **נדחתה**: בהגדרות, "הרשאת תנועה וכושר" מציגה "חסומה – זיהוי נסיעה כבוי". וידאו עדיין דורש אישור חניה בכל פתיחה.
 
-- On first launch, verify the iOS Motion & Fitness permission prompt is understandable.
-- With permission allowed and automotive activity detected, verify video launch is blocked and any pending parked-confirmation dialog is dismissed.
-- With permission denied/unavailable, verify state remains unknown and video still requires explicit parked confirmation.
-- When the phone is stationary, verify the app does not automatically mark the vehicle parked.
-- Background and foreground the app; verify state resets to unknown and monitoring resumes only while active.
-- Test on a mounted iPhone in the actual Seat Ateca and on foot; do not treat simulator results as vehicle validation.
+**בנסיעה (נוסע מפעיל את הטלפון, לא הנהג)**
+- [ ] אחרי דקה-שתיים של נסיעה, בהגדרות מוצג "זוהתה נסיעה – וידאו חסום".
+- [ ] הקשה על YouTube, TikTok, Netflix או ערוץ 13 מציגה "וידאו חסום בזמן נסיעה", ולא שאלת חניה.
+- [ ] Waze ו-Google Maps נפתחות כרגיל.
+- [ ] פתיחת שאלת החניה **לפני** הנסיעה, והתחלת נסיעה בזמן שהיא פתוחה: השאלה נסגרת ומוצגת הודעת חסימה.
+- [ ] עצירה ברמזור: הווידאו נשאר חסום.
+- [ ] יציאה קצרה מהאפליקציה (מרכז הבקרה, או מעבר לאפליקציה אחרת וחזרה תוך פחות מדקה): הווידאו נשאר חסום.
 
+**אחרי חניה**
+- [ ] רשום כמה זמן עובר מהעצירה עד שהמצב חוזר ל"לא ידוע – נדרש אישור חניה": ___ שניות. צפוי: לפחות 60 שניות. אם המנוע ממשיך לפעול, ייתכן שייקח יותר.
+- [ ] כשהמצב "לא ידוע", וידאו נפתח רק אחרי אישור מפורש שהרכב חונה.
+- [ ] הטלפון מונח ולא זז: האפליקציה **לא** מציגה "חונה" מעצמה.
 
-## Settings motion-status checks (0.1.5–0.1.10)
+**ברגל**
+- [ ] הליכה עם הטלפון לא מסמנת נסיעה.
 
-- Open Settings while the app is active and verify that the motion-status row is visible and accessible.
-- When the monitor reports `.unknown`, the Hebrew label must say that parking confirmation is still required; it must not say that the vehicle is parked.
-- When automotive motion is positively classified, the label must say driving was detected and video is blocked.
-- Background the app and return to it. The state should reset to unknown until a fresh activity update arrives.
-- Verify that video still asks for explicit parked confirmation in unknown state, and that a driving state blocks the launch even if a confirmation dialog was already open.
-- These checks require a real iPhone and must not be marked complete based only on simulator or Linux tests.
+אם אחת הבדיקות נכשלת, תעד את התוצאה כאן. ערך ההשהיה נמצא ב-`DrivingSignalFilter.defaultHoldDuration`.

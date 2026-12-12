@@ -26,6 +26,27 @@ public struct HomeState: Hashable, Sendable {
         }
     }
 
+    /// Why the home screen shows no tiles.
+    public enum EmptyReason: Hashable, Sendable {
+        /// The favorites filter is on and nothing is marked as a favorite.
+        case noFavorites
+        /// The favorites filter is on and every favorite is hidden.
+        case favoritesHidden
+        /// Every service is hidden.
+        case allHidden
+    }
+
+    /// `nil` when at least one tile is visible.
+    public var emptyReason: EmptyReason? {
+        guard visibleServices.isEmpty else { return nil }
+        switch preferences.filter {
+        case .favorites:
+            return preferences.favorites.isEmpty ? .noFavorites : .favoritesHidden
+        case .all:
+            return .allHidden
+        }
+    }
+
     public func isFavorite(_ id: ServiceID) -> Bool { preferences.favorites.contains(id) }
     public func isHidden(_ id: ServiceID) -> Bool { preferences.hidden.contains(id) }
 

@@ -1,0 +1,6 @@
+# Keep line endings stable when the project is edited on Windows.
+* text=auto
+# Shell scripts run on macOS and Linux (CI, cloud Mac): always LF, even on Windows.
+*.sh text eol=lf
+# Binary assets.
+*.png binary

@@ -4,7 +4,10 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var model: HomeViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isConfirmingReset = false
+    /// Re-read when the app comes back from the iOS Settings app, where the user may have changed it.
+    @State private var motionPermission = MotionDrivingMonitor.permissionSummary
 
     var body: some View {
         NavigationStack {
@@ -34,10 +37,16 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.textPrimary)
                     LabeledContent("מצב זיהוי תנועה", value: model.drivingState.settingsTitle)
                         .accessibilityIdentifier("settings.motionStatus")
+                    LabeledContent("הרשאת תנועה וכושר", value: motionPermission)
+                        .accessibilityIdentifier("settings.motionPermission")
                 } header: {
                     Text("בטיחות")
                 } footer: {
-                    Text("האפליקציה משתמשת ב-Core Motion כדי לזהות סימנים חיוביים של פעילות רכב. אם מזוהה נסיעה, פתיחת וידאו נחסמת. אם לא מזוהה נסיעה, אין בכך הוכחה שהרכב חונה: במצב לא ידוע עדיין נדרש אישור מפורש בכל ניסיון לפתוח וידאו. זיהוי התנועה הוא אמצעי עזר בלבד ואינו מנגנון בטיחות מוסמך.")
+                    Text("""
+                    כשמזוהה נסיעה, וידאו נחסם. החסימה נשארת עוד כדקה אחרי שהזיהוי נפסק, כדי שעצירה קצרה ברמזור לא תפתח וידאו.
+                    כשלא מזוהה נסיעה, אין בכך הוכחה שהרכב חונה, ולכן כל פתיחת וידאו דורשת אישור.
+                    הזיהוי מבוסס על חיישני הטלפון. הוא עוזר, אבל אינו מושלם ואינו תחליף לשיקול דעת. אם ההרשאה חסומה, אפשר להפעיל אותה בהגדרות iPhone > פרטיות ואבטחה > תנועה וכושר.
+                    """)
                 }
 
                 Section("משוב") {
@@ -69,6 +78,9 @@ struct SettingsView: View {
                     Button("סיום") { dismiss() }
                         .accessibilityIdentifier("settings.done")
                 }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { motionPermission = MotionDrivingMonitor.permissionSummary }
             }
             .confirmationDialog("לאפס את כל ההגדרות?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
                 Button("איפוס", role: .destructive) { model.resetAllSettings() }
@@ -106,7 +118,7 @@ extension OpenMode {
         case .inAppBrowser:
             "האתרים נפתחים בתוך NIV CAR MEDIA. Netflix תמיד נפתחת באפליקציה, כי האתר שלה לא מנגן ב-iPhone."
         case .systemBrowser:
-            "האתרים נפתחים ב-Safari."
+            "האתרים נפתחים ב-Safari. Netflix תמיד נפתחת באפליקציה (או בדף שלה ב-App Store), כי האתר שלה לא מנגן ב-iPhone."
         }
     }
 }

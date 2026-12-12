@@ -14,7 +14,6 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
-    @State private var motionMonitor = MotionDrivingMonitor()
 
     /// Adaptive columns: 2 on small phones, 3 on large phones in landscape, more on iPad.
     private var columns: [GridItem] {
@@ -45,20 +44,16 @@ struct HomeView: View {
             .frame(maxWidth: 980)
             .frame(maxWidth: .infinity)
         }
+        // Motion monitoring runs only while the app is in the foreground. The
+        // monitor itself is owned by the composition root (AppEnvironment).
         .onAppear {
-            startMotionMonitoring()
+            model.setDrivingMonitoringActive(scenePhase == .active)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                startMotionMonitoring()
-            } else {
-                motionMonitor.stop()
-                model.updateDrivingState(.unknown)
-            }
+            model.setDrivingMonitoringActive(phase == .active)
         }
         .onDisappear {
-            motionMonitor.stop()
-            model.updateDrivingState(.unknown)
+            model.setDrivingMonitoringActive(false)
         }
         .scrollIndicators(.hidden)
         .background { AppBackground() }
@@ -93,13 +88,6 @@ struct HomeView: View {
             Button("הבנתי", role: .cancel) {}
         } message: { notice in
             Text(notice.message)
-        }
-    }
-
-    private func startMotionMonitoring() {
-        guard scenePhase == .active else { return }
-        motionMonitor.start { state in
-            model.updateDrivingState(state)
         }
     }
 
@@ -146,8 +134,12 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.visibleServices.isEmpty {
-            EmptyStateView(filter: model.filter)
+        if let reason = model.emptyReason {
+            EmptyStateView(
+                reason: reason,
+                onShowAll: { model.showAllServices() },
+                onArrange: { activeSheet = .arrange }
+            )
         } else {
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(model.visibleServices) { service in
@@ -203,28 +195,67 @@ struct ToolbarIconButton: View {
     }
 }
 
+/// Explains an empty home screen and offers the one action that fixes it.
 struct EmptyStateView: View {
-    let filter: HomeFilter
+    let reason: HomeState.EmptyReason
+    let onShowAll: () -> Void
+    let onArrange: () -> Void
 
     private var message: LocalizedStringKey {
-        switch filter {
-        case .favorites: "עדיין לא הוספת מועדפים.\nלחץ על ☆ בכרטיס של אפליקציה."
-        case .all: "כל האפליקציות מוסתרות.\nאפשר להחזיר אותן במסך הסידור."
+        switch reason {
+        case .noFavorites: "עדיין לא הוספת מועדפים.\nלחץ על ☆ בכרטיס של אפליקציה כדי להוסיף."
+        case .favoritesHidden: "כל המועדפים שלך מוסתרים.\nאפשר להחזיר אותם במסך הסידור."
+        case .allHidden: "כל האפליקציות מוסתרות.\nאפשר להחזיר אותן במסך הסידור."
         }
     }
 
     var body: some View {
-        Text(message)
-            .font(.subheadline)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(Theme.textMuted)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 28)
-            .padding(.horizontal, 12)
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        VStack(spacing: 16) {
+            Text(message)
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("home.empty")
+
+            switch reason {
+            case .noFavorites:
+                EmptyStateButton(title: "הצג את כל האפליקציות", identifier: "empty.showAll", action: onShowAll)
+            case .favoritesHidden, .allHidden:
+                EmptyStateButton(title: "פתח את מסך הסידור", identifier: "empty.arrange", action: onArrange)
             }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 12)
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+        // No identifier on the container: SwiftUI would push it down to the
+        // button and overwrite its own identifier.
+    }
+}
+
+private struct EmptyStateButton: View {
+    let title: LocalizedStringKey
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(Theme.panel, in: .rect(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 

@@ -8,34 +8,37 @@
 >
 > הפירוט המלא והמקורות: [docs/CARPLAY.md](docs/CARPLAY.md).
 
-## מה יש בגרסה 0.1.12
+## מה יש בגרסה 0.1.13
 - **מסך בית:**
   - 6 אריחים גדולים, נוחים למגע, עם צבעי המותגים
   - שעון והודעת בטיחות
   - סינון: הכול או מועדפים
 - **מועדפים:** כוכב על כל אריח, וגם בלחיצה ארוכה.
+- **מסך ריק:** כשאין מה להציג, יש הסבר וכפתור שמתקן את המצב: "הצג את כל האפליקציות" או "פתח את מסך הסידור".
 - **סידור:** גרירה לשינוי הסדר, הסתרת שירותים, והחזרה לסדר המקורי.
 - **פתיחה חכמה:**
   - האפליקציה של השירות נפתחת אם היא מותקנת.
   - אחרת האתר נפתח בדפדפן בתוך האפליקציה.
   - ל-Netflix הגיבוי הוא App Store.
   - יש גם מצבי "תמיד בדפדפן" ו-"Safari".
+  - הקשה כפולה לא פותחת פעמיים, וכשל פתיחה מציג הודעה ברורה במקום לקרוס.
 - **בטיחות:**
   - וידאו דורש אישור "הרכב חונה".
-  - Core Motion משמש לזיהוי חיובי של פעילות רכב; אם מזוהה נסיעה, וידאו נחסם. היעדר זיהוי אינו הוכחה לחניה, ולכן נדרש אישור מפורש.
+  - Core Motion משמש לזיהוי חיובי של נסיעה. כשמזוהה נסיעה, וידאו נחסם, והחסימה נשארת עוד 60 שניות אחרי שהזיהוי נפסק.
+  - היעדר זיהוי אינו הוכחה לחניה, ולכן נדרש אישור מפורש.
+  - הזיהוי הוא אמצעי עזר. הוא **עוד לא נבדק ברכב אמיתי** ואינו מושלם.
 - **הגדרות נשמרות:** פתיחה, שעון, הודעת בטיחות, רטט ואיפוס. אישור חניה לפני וידאו הוא כלל בטיחות קבוע ואינו ניתן לביטול.
-- **תמיכה ב-iPhone וב-iPad:** פריסת אריחים אדפטיבית, אנכי ואופקי, Dynamic Type, VoiceOver ו-RTL מלא.
+- **תמיכה ב-iPhone וב-iPad:** פריסת אריחים אדפטיבית, אנכי ואופקי (ב-iPad כל ארבעת הכיוונים), Dynamic Type, VoiceOver ו-RTL מלא.
 - **טעינה מהירה:** אין תלויות חיצוניות ואין רשת בזמן הפתיחה.
 
 ## הרצת הבדיקות
 
-ב-Windows אפשר להריץ בדיקת קדם-טיסה לפרויקט, לנכסי הממשק ולחבילת Swift:
+**ב-Windows: בדיקת הפרויקט.** הסקריפט רק קורא ולא משנה קבצים. הוראות מלאות בעברית: [docs/WINDOWS.md](docs/WINDOWS.md).
 ```powershell
-.\scripts\verify-project.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-project.ps1
 ```
-הסקריפט מדווח בנפרד אם בדיקות iOS דורשות Mac עם Xcode. אפשר לדלג על בדיקות Swift עם `-SkipSwiftTests`.
 
-בדיקות הליבה (59) רצות על macOS, Linux, WSL ו-Windows.
+**בדיקות הליבה (97)** רצות על macOS, Linux, WSL ו-Windows. הן הורצו בפועל ועברו על Swift 6.4.4 ב-Linux.
 
 ב-macOS, Linux או WSL:
 ```bash
@@ -45,9 +48,13 @@ scripts/test-core.sh
 ```powershell
 .\scripts\test-core.ps1
 ```
-על Mac: Build מלא, בדיקות UI ובדיקות ליבה על סימולטור. דורש Xcode ו-XcodeGen.
+על Mac: Build מלא, 12 בדיקות UI ובדיקות הליבה על סימולטור. דורש Xcode ו-XcodeGen. בדיקות ה-UI עוד לא הורצו, כי אין Mac.
 ```bash
 scripts/ci-ios-test.sh
+```
+אותו דבר על סימולטור iPad:
+```bash
+SIMULATOR_FAMILY=iPad scripts/ci-ios-test.sh
 ```
 
 ## פתיחה ב-Xcode (על Mac)
@@ -69,6 +76,8 @@ open NivCarMedia.xcodeproj
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | מבנה הקוד, זרימת הפתיחה וההחלטות |
 | [docs/CARPLAY.md](docs/CARPLAY.md) | בדיקת CarPlay מלאה, עם מקורות |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows מול Mac, ו-Mac בענן |
+| [docs/WINDOWS.md](docs/WINDOWS.md) | בדיקת הפרויקט ב-Windows, צעד אחר צעד |
+| [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) | ביקורת הנדסית של 0.1.12: ממצאים, תיקונים ותוצאות בדיקה |
 | [docs/DEVICE_TEST_PLAN.md](docs/DEVICE_TEST_PLAN.md) | בדיקות ידניות על האייפון וברכב |
 | [docs/WEB_APP_REVIEW.md](docs/WEB_APP_REVIEW.md) | ממצאים באתר הקיים |
 | [CHANGELOG.md](CHANGELOG.md) | יומן שינויים |

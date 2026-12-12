@@ -4,7 +4,10 @@ import Observation
 /// Presents a web page inside the app (SFSafariViewController on iOS).
 @MainActor
 public protocol BrowserPresenting {
-    func presentInAppBrowser(_ url: URL)
+    /// Returns `false` only when the page could not be shown (no window to
+    /// present from, or the address is not a web page). When a browser is
+    /// already on screen it does nothing and returns `true`.
+    func presentInAppBrowser(_ url: URL) -> Bool
 }
 
 /// Light tactile feedback on tap (UIImpactFeedbackGenerator on iOS).
@@ -34,8 +37,11 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
     static func blockedWhileDriving(_ service: MediaService) -> UserNotice {
         UserNotice(
             kind: .blockedWhileDriving(service.id),
-            title: "לא זמין בזמן נסיעה",
-            message: "\(service.displayName) זמין רק כשהרכב חונה."
+            title: "וידאו חסום בזמן נסיעה",
+            message: "זוהתה נסיעה, ולכן \(service.displayName) לא ייפתח. "
+                + "שירותי וידאו זמינים רק כשהרכב חונה. "
+                + "לניווט אפשר להשתמש ב-Waze או ב-Google Maps. "
+                + "אם כבר עצרת וחנית, נסה שוב בעוד כדקה."
         )
     }
 
@@ -43,7 +49,8 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
         UserNotice(
             kind: .openFailed(service.id),
             title: "לא הצלחנו לפתוח את \(service.displayName)",
-            message: "בדוק את החיבור לאינטרנט ונסה שוב."
+            message: "ייתכן שהאפליקציה לא מותקנת, שאין חיבור לאינטרנט, או שהפתיחה חסומה בהגדרות המכשיר (למשל זמן מסך). "
+                + "נסה שוב, או בחר אופן פתיחה אחר במסך ההגדרות."
         )
     }
 
@@ -71,19 +78,23 @@ public final class HomeViewModel {
     private let planner = LaunchPlanner()
     private let browser: any BrowserPresenting
     private let feedback: any FeedbackPlaying
+    private let drivingMonitor: any DrivingStateMonitoring
+    private var isMonitoringDriving = false
 
     public init(
         catalog: ServiceCatalog = .standard,
         store: any PreferencesStore,
         opener: any URLOpening,
         browser: any BrowserPresenting,
-        feedback: any FeedbackPlaying = NoFeedback()
+        feedback: any FeedbackPlaying = NoFeedback(),
+        drivingMonitor: any DrivingStateMonitoring = NoDrivingMonitor()
     ) {
         self.state = HomeState(catalog: catalog, preferences: store.load())
         self.store = store
         self.executor = LaunchExecutor(opener: opener)
         self.browser = browser
         self.feedback = feedback
+        self.drivingMonitor = drivingMonitor
     }
 
     // MARK: Read-only helpers for views
@@ -93,6 +104,8 @@ public final class HomeViewModel {
     public var preferences: UserPreferences { state.preferences }
     public func isFavorite(_ id: ServiceID) -> Bool { state.isFavorite(id) }
     public func isHidden(_ id: ServiceID) -> Bool { state.isHidden(id) }
+    /// Why the home screen has no tiles, or `nil` when it has some.
+    public var emptyReason: HomeState.EmptyReason? { state.emptyReason }
 
     // MARK: Bindable settings (used with @Bindable in SwiftUI)
 
@@ -129,6 +142,21 @@ public final class HomeViewModel {
     public var isShowingNotice: Bool {
         get { notice != nil }
         set { if !newValue { notice = nil } }
+    }
+
+    /// Starts motion monitoring while the app is in the foreground and stops it
+    /// otherwise. Called by the UI on every scene-phase change; repeated calls
+    /// with the same value do nothing.
+    public func setDrivingMonitoringActive(_ active: Bool) {
+        guard active != isMonitoringDriving else { return }
+        isMonitoringDriving = active
+        if active {
+            drivingMonitor.start { [weak self] newState in
+                self?.updateDrivingState(newState)
+            }
+        } else {
+            drivingMonitor.stop()
+        }
     }
 
     /// Receives a conservative motion classification from the platform layer.
@@ -188,7 +216,9 @@ public final class HomeViewModel {
         case .openedExternally:
             break
         case let .presentInAppBrowser(url):
-            browser.presentInAppBrowser(url)
+            if !browser.presentInAppBrowser(url) {
+                notice = .openFailed(service)
+            }
         case .failed:
             notice = .openFailed(service)
         }
@@ -215,6 +245,11 @@ public final class HomeViewModel {
 
     public func resetLayout() {
         mutate { $0.resetLayout() }
+    }
+
+    /// Switches the home screen back to every visible service (used by the empty state).
+    public func showAllServices() {
+        filter = .all
     }
 
     /// Restores every setting to its default, including favorites.

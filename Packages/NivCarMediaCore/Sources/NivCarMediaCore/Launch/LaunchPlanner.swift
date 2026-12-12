@@ -17,7 +17,8 @@ public enum LaunchStep: Hashable, Sendable {
     /// Ask iOS to open the URL in another app. With `universalLinksOnly`
     /// iOS refuses instead of falling back to Safari.
     case openApp(URL, universalLinksOnly: Bool)
-    /// Present the page inside NIV CAR MEDIA. Always succeeds, so it ends a plan.
+    /// Present the page inside NIV CAR MEDIA. Ends the plan when the address is a
+    /// web page; any other address counts as a failed step.
     case inAppBrowser(URL)
     /// Open the page in Safari.
     case systemBrowser(URL)

@@ -47,7 +47,38 @@ final class GatedOpener: URLOpening {
 @MainActor
 final class MockBrowser: BrowserPresenting {
     private(set) var presented: [URL] = []
-    func presentInAppBrowser(_ url: URL) { presented.append(url) }
+    /// When `false`, presentation fails (no window, browser already on screen).
+    var canPresent = true
+
+    func presentInAppBrowser(_ url: URL) -> Bool {
+        guard canPresent else { return false }
+        presented.append(url)
+        return true
+    }
+}
+
+/// A driving monitor the test drives by hand.
+@MainActor
+final class ManualDrivingMonitor: DrivingStateMonitoring {
+    private(set) var startCount = 0
+    private(set) var stopCount = 0
+    private var onChange: (@MainActor (DrivingState) -> Void)?
+
+    var isRunning: Bool { onChange != nil }
+
+    func start(onChange: @escaping @MainActor (DrivingState) -> Void) {
+        startCount += 1
+        self.onChange = onChange
+    }
+
+    func stop() {
+        stopCount += 1
+        onChange = nil
+    }
+
+    func report(_ state: DrivingState) {
+        onChange?(state)
+    }
 }
 
 @MainActor

@@ -12,7 +12,9 @@ struct HomeHeaderView: View {
                         .font(.subheadline.weight(.bold))
                         .tracking(1.6)
                         .foregroundStyle(Theme.textPrimary)
-                    Text(verbatim: "הדרך שלך. המדיה שלך.")
+                    // The hero below already says "הדרך שלך. המדיה שלך.", so the header
+                    // carries a short descriptor instead of repeating the slogan.
+                    Text(verbatim: "מולטימדיה לרכב")
                         .font(.caption2)
                         .tracking(2)
                         .foregroundStyle(Theme.textMuted)

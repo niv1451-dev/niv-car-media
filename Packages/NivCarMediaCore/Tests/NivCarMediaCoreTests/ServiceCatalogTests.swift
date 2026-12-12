@@ -44,6 +44,28 @@ struct ServiceCatalogTests {
         #expect(catalog.validate().isEmpty)
     }
 
+    @Test("Which app links are documented matches docs/CARPLAY.md section 7 (no invented links)")
+    func linkDocumentationStatus() {
+        let links = catalog.services.flatMap(\.appLinks)
+        let undocumented = Set(links.filter { $0.source == .undocumented }.map(\.url.absoluteString))
+        #expect(undocumented == [
+            "youtube://",
+            "https://www.tiktok.com/",
+            "https://www.netflix.com/",
+            "nflx://",
+            "https://13tv.co.il/tv-guide/",
+        ])
+        let documented = Set(links.filter { $0.source == .officialDocumentation }.map(\.url.absoluteString))
+        #expect(documented == [
+            "https://www.youtube.com/",
+            "https://waze.com/ul",
+            "comgooglemaps://",
+            "https://www.google.com/maps/@?api=1&map_action=map",
+        ])
+        // TikTok's snssdk1233 scheme is documented only for detection, never for opening.
+        #expect(!links.contains { $0.url.scheme == "snssdk1233" })
+    }
+
     @Test("Raw IDs match the web app's data-id values (shared persistence format)")
     func rawIDsMatchWebApp() {
         #expect(ServiceID.allCases.map(\.rawValue) == ["youtube", "waze", "maps", "tiktok", "netflix", "channel13"])

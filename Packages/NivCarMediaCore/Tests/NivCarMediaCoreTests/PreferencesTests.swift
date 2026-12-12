@@ -76,6 +76,76 @@ struct UserPreferencesTests {
     }
 }
 
+@Suite("Preferences backward and forward compatibility")
+struct PreferencesCompatibilityTests {
+    let catalog = ServiceCatalog.standard
+
+    private func decode(_ json: String) throws -> UserPreferences {
+        try JSONDecoder().decode(UserPreferences.self, from: Data(json.utf8))
+    }
+
+    @Test("One bad entry in a list does not discard the user's other favorites")
+    func badEntryInList() throws {
+        let prefs = try decode(#"{"favorites":["waze",42,null,{"x":1},"netflix","nope"],"hidden":["tiktok",true]}"#)
+        #expect(prefs.favorites == [.waze, .netflix])
+        #expect(prefs.hidden == [.tiktok])
+    }
+
+    @Test("A list stored with the wrong type falls back to empty, other fields survive")
+    func wrongListType() throws {
+        let prefs = try decode(#"{"favorites":"waze","showClock":false}"#)
+        #expect(prefs.favorites.isEmpty)
+        #expect(prefs.showClock == false)
+    }
+
+    @Test("Wrong value types fall back to defaults field by field")
+    func wrongScalarTypes() throws {
+        let prefs = try decode(#"{"showClock":"no","hapticsEnabled":0,"openMode":7,"filter":"favorites"}"#)
+        #expect(prefs.showClock == true)
+        #expect(prefs.hapticsEnabled == true)
+        #expect(prefs.openMode == .preferApp)
+        #expect(prefs.filter == .favorites)
+    }
+
+    @Test("A file written by a newer app version still loads what this version understands")
+    func newerSchema() throws {
+        let prefs = try decode(#"""
+        {"schemaVersion":7,"order":["netflix","waze","futureService"],"favorites":["netflix"],
+         "filter":"favorites","openMode":"inAppBrowser","newSetting":{"nested":[1,2]}}
+        """#).reconciled(with: catalog)
+        #expect(prefs.schemaVersion == UserPreferences.currentSchemaVersion)
+        #expect(Array(prefs.order.prefix(2)) == [.netflix, .waze])
+        #expect(prefs.order.count == catalog.ids.count)
+        #expect(prefs.favorites == [.netflix])
+        #expect(prefs.openMode == .inAppBrowser)
+    }
+
+    @Test("The version 0.1.0 file format (with the removed safety toggle) loads unchanged")
+    func version010Format() throws {
+        let prefs = try decode(#"""
+        {"confirmBeforeParkedOnly":false,"favorites":["maps"],"filter":"all","hapticsEnabled":true,
+         "hidden":["channel13"],"openMode":"systemBrowser","order":["maps","youtube","waze","tiktok","netflix","channel13"],
+         "schemaVersion":1,"showClock":false,"showSafetyNotice":true}
+        """#)
+        #expect(prefs.favorites == [.googleMaps])
+        #expect(prefs.hidden == [.channel13])
+        #expect(prefs.order.first == .googleMaps)
+        #expect(prefs.openMode == .systemBrowser)
+        #expect(prefs.showClock == false)
+    }
+
+    @Test("The encoded format keeps the stable keys and raw IDs the web app also uses")
+    func encodedKeys() throws {
+        let data = try JSONEncoder().encode(UserPreferences(order: [.googleMaps], favorites: [.googleMaps]))
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(object.keys) == [
+            "schemaVersion", "order", "favorites", "hidden", "filter", "openMode",
+            "showClock", "showSafetyNotice", "hapticsEnabled",
+        ])
+        #expect(object["favorites"] as? [String] == ["maps"])
+    }
+}
+
 @Suite("Preferences store")
 struct PreferencesStoreTests {
     private func makeStore() throws -> (UserDefaultsPreferencesStore, UserDefaults) {
@@ -105,5 +175,29 @@ struct PreferencesStoreTests {
         let (store, defaults) = try makeStore()
         defaults.set(Data("not json".utf8), forKey: UserDefaultsPreferencesStore.defaultKey)
         #expect(store.load() == nil)
+    }
+
+    @Test("Unreadable data is backed up before defaults can overwrite it")
+    func corruptedDataIsBackedUp() throws {
+        let (store, defaults) = try makeStore()
+        let key = UserDefaultsPreferencesStore.defaultKey
+        let corrupt = Data("[1,2,3]".utf8)
+        defaults.set(corrupt, forKey: key)
+        #expect(store.load() == nil)
+        try store.save(UserPreferences(order: [.waze]))
+        #expect(defaults.data(forKey: key + UserDefaultsPreferencesStore.backupSuffix) == corrupt)
+        #expect(store.load()?.order == [.waze])
+    }
+
+    @Test("A new store over the same defaults (an app relaunch) reads what the previous one saved")
+    func relaunchReadsSavedData() throws {
+        let (first, defaults) = try makeStore()
+        let prefs = UserPreferences(
+            order: [.tiktok, .waze], favorites: [.waze], hidden: [.tiktok],
+            filter: .favorites, openMode: .inAppBrowser, showClock: false
+        )
+        try first.save(prefs)
+        let second = UserDefaultsPreferencesStore(defaults: defaults)
+        #expect(second.load() == prefs)
     }
 }

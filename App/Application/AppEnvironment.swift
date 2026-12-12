@@ -9,19 +9,26 @@ enum AppEnvironment {
         ProcessInfo.processInfo.arguments.contains("-uiTesting")
     }
 
+    /// UI tests add `-uiTestingDriving` to simulate a detected drive.
+    static var isUITestingDriving: Bool {
+        ProcessInfo.processInfo.arguments.contains("-uiTestingDriving")
+    }
+
     static func makeHomeViewModel() -> HomeViewModel {
         if isUITesting {
             return HomeViewModel(
                 store: InMemoryPreferencesStore(),
                 opener: UITestURLOpener(),
-                browser: NoOpBrowserPresenter()
+                browser: NoOpBrowserPresenter(),
+                drivingMonitor: isUITestingDriving ? FixedDrivingMonitor(.driving) : NoDrivingMonitor()
             )
         }
         return HomeViewModel(
             store: UserDefaultsPreferencesStore(),
             opener: UIApplicationURLOpener(),
             browser: SafariBrowserPresenter(),
-            feedback: HapticFeedback()
+            feedback: HapticFeedback(),
+            drivingMonitor: MotionDrivingMonitor()
         )
     }
 }
@@ -34,7 +41,7 @@ final class UITestURLOpener: URLOpening {
 
 @MainActor
 final class NoOpBrowserPresenter: BrowserPresenting {
-    func presentInAppBrowser(_ url: URL) {}
+    func presentInAppBrowser(_ url: URL) -> Bool { true }
 }
 
 enum AppInfo {
