@@ -10,8 +10,27 @@ struct SettingsView: View {
     @State private var motionPermission = MotionDrivingMonitor.permissionSummary
 
     var body: some View {
+        let style = ThemeStyle(model.theme)
         NavigationStack {
             Form {
+                Group {
+                Section {
+                    NavigationLink {
+                        ThemePickerView(model: model)
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: "\(style.number) · \(style.name)")
+                        } label: {
+                            Label("בחירת עיצוב", systemImage: "paintpalette")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.theme")
+                } header: {
+                    Text("עיצוב")
+                } footer: {
+                    Text("ארבעה עיצובים לבחירה. העיצוב משנה רק את המראה, לא את הבטיחות.")
+                }
+
                 Section {
                     Picker("אופן פתיחה", selection: $model.openMode) {
                         ForEach(OpenMode.allCases) { mode in
@@ -34,8 +53,8 @@ struct SettingsView: View {
 
                 Section {
                     Label("וידאו נפתח רק לאחר אישור שהרכב חונה", systemImage: "lock.shield")
-                        .foregroundStyle(Theme.textPrimary)
-                    LabeledContent("מצב זיהוי תנועה", value: model.drivingState.settingsTitle)
+                        .foregroundStyle(style.text)
+                    LabeledContent("מצב זיהוי תנועה", value: model.isPassengerMode ? "זוהתה נסיעה – מצב נוסע, וידאו חסום" : model.drivingState.settingsTitle)
                         .accessibilityIdentifier("settings.motionStatus")
                     LabeledContent("הרשאת תנועה וכושר", value: motionPermission)
                         .accessibilityIdentifier("settings.motionPermission")
@@ -46,6 +65,18 @@ struct SettingsView: View {
                     כשמזוהה נסיעה, וידאו נחסם. החסימה נשארת עוד כדקה אחרי שהזיהוי נפסק, כדי שעצירה קצרה ברמזור לא תפתח וידאו.
                     כשלא מזוהה נסיעה, אין בכך הוכחה שהרכב חונה, ולכן כל פתיחת וידאו דורשת אישור.
                     הזיהוי מבוסס על חיישני הטלפון. הוא עוזר, אבל אינו מושלם ואינו תחליף לשיקול דעת. אם ההרשאה חסומה, אפשר להפעיל אותה בהגדרות iPhone > פרטיות ואבטחה > תנועה וכושר.
+                    """)
+                }
+
+                Section {
+                    Toggle("לשאול „האם אתה הנהג?” בזמן נסיעה", isOn: $model.asksIfDriver)
+                        .accessibilityIdentifier("settings.asksIfDriver")
+                } header: {
+                    Text("נהג ונוסע")
+                } footer: {
+                    Text("""
+                    כשמקישים על וידאו בזמן נסיעה, האפליקציה שואלת אם אתה הנהג. נוסע שמאשר עובר למצב נוסע עד סוף הנסיעה. התשובה לא נשמרת, והיא לא הוכחה: האפליקציה לא יכולה לדעת מי מחזיק בטלפון או אם המסך נראה לנהג.
+                    בגרסה הזו וידאו נשאר חסום בזמן נסיעה גם במצב נוסע, עד להשלמת בדיקה משפטית. כשהשאלה כבויה, כל מי שמשתמש באפליקציה בנסיעה נחשב לנהג.
                     """)
                 }
 
@@ -68,9 +99,12 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                     }
                 }
+                }
+                // Rows in the surface color of the chosen design.
+                .listRowBackground(style.surface)
             }
             .scrollContentBackground(.hidden)
-            .background { AppBackground() }
+            .background { ThemeBackground(theme: model.theme) }
             .navigationTitle("הגדרות")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -86,7 +120,7 @@ struct SettingsView: View {
                 Button("איפוס", role: .destructive) { model.resetAllSettings() }
                 Button("ביטול", role: .cancel) {}
             } message: {
-                Text("המועדפים, הסדר וההעדפות יחזרו לברירת המחדל.")
+                Text("המועדפים, הסדר וההעדפות יחזרו לברירת המחדל, והעיצוב יחזור לעיצוב 1 (Noir).")
             }
         }
     }

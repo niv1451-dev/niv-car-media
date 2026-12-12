@@ -8,17 +8,20 @@ struct ArrangeServicesView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let style = ThemeStyle(model.theme)
         NavigationStack {
             List {
                 Section {
                     ForEach(model.allServicesInOrder) { service in
                         ArrangeRow(
                             service: service,
+                            style: style,
                             isVisible: !model.isHidden(service.id),
                             isFavorite: model.isFavorite(service.id),
                             onToggleVisible: { model.setHidden(service.id, !model.isHidden(service.id)) },
                             onToggleFavorite: { model.toggleFavorite(service.id) }
                         )
+                        .listRowBackground(style.surface)
                         .accessibilityAction(named: "הזז למעלה") { model.moveService(service.id, by: -1) }
                         .accessibilityAction(named: "הזז למטה") { model.moveService(service.id, by: 1) }
                     }
@@ -26,7 +29,7 @@ struct ArrangeServicesView: View {
                         model.moveServices(fromOffsets: source, toOffset: destination)
                     }
                 } footer: {
-                    Text("גרור את הידית כדי לשנות את הסדר. אפליקציה מוסתרת לא תופיע במסך הבית.")
+                    Text("גרור את הידית כדי לשנות את הסדר. ★ מסמן מועדף. אפליקציה מוסתרת לא תופיע במסך הבית.")
                 }
 
                 Section {
@@ -36,11 +39,12 @@ struct ArrangeServicesView: View {
                     // A List in edit mode ignores row taps; borderless buttons still fire.
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("arrange.reset")
+                    .listRowBackground(style.surface)
                 }
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
-            .background { AppBackground() }
+            .background { ThemeBackground(theme: model.theme) }
             .navigationTitle("סידור האפליקציות")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -55,6 +59,7 @@ struct ArrangeServicesView: View {
 
 private struct ArrangeRow: View {
     let service: MediaService
+    let style: ThemeStyle
     let isVisible: Bool
     let isFavorite: Bool
     let onToggleVisible: () -> Void
@@ -62,7 +67,8 @@ private struct ArrangeRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ServiceIconView(brand: service.brand, size: 36)
+            ThemedServiceIcon(service: service, theme: style.theme, size: 38)
+                .opacity(isVisible ? 1 : 0.45)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: service.displayName)
                     .font(.body.weight(.semibold))
@@ -76,7 +82,7 @@ private struct ArrangeRow: View {
 
             Button(action: onToggleFavorite) {
                 Image(systemName: isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(isFavorite ? Theme.favorite : Color.secondary)
+                    .foregroundStyle(isFavorite ? style.favorite : Color.secondary)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
@@ -86,7 +92,7 @@ private struct ArrangeRow: View {
 
             Button(action: onToggleVisible) {
                 Image(systemName: isVisible ? "eye" : "eye.slash")
-                    .foregroundStyle(isVisible ? Theme.accent : Color.secondary)
+                    .foregroundStyle(isVisible ? style.accent : Color.secondary)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)

@@ -11,9 +11,9 @@ final class NivCarMediaUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp(driving: Bool = false) -> XCUIApplication {
+    private func launchApp(driving: Bool = false, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"] + (driving ? ["-uiTestingDriving"] : [])
+        app.launchArguments = ["-uiTesting"] + (driving ? ["-uiTestingDriving"] : []) + extra
         app.launch()
         return app
     }
@@ -25,6 +25,29 @@ final class NivCarMediaUITests: XCTestCase {
         let inner = element.switches.firstMatch
         (inner.exists ? inner : element).tap()
     }
+
+    /// Scrolls a settings form until the element exists and can be tapped.
+    @MainActor
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        let form = app.collectionViews.firstMatch
+        var attempts = 0
+        while !(element.exists && element.isHittable) && attempts < 6 {
+            (form.exists ? form : app).swipeUp()
+            attempts += 1
+        }
+    }
+
+    /// Favorites are marked in the arrange screen (or by a long press on a service).
+    @MainActor
+    private func markFavorite(_ id: String, in app: XCUIApplication) {
+        app.buttons["home.arrange"].tap()
+        let star = app.buttons["arrange.favorite.\(id)"]
+        XCTAssertTrue(star.waitForExistence(timeout: 3))
+        star.tap()
+        app.buttons["arrange.done"].tap()
+    }
+
+    // MARK: Home
 
     @MainActor
     func testHomeShowsAllSixServices() {
@@ -39,7 +62,8 @@ final class NivCarMediaUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["home.settings"].exists)
-        XCTAssertTrue(app.segmentedControls["home.filter"].exists)
+        XCTAssertTrue(app.buttons["home.filter.all"].exists)
+        XCTAssertTrue(app.buttons["home.filter.favorites"].exists)
         for id in serviceIDs {
             XCTAssertTrue(app.buttons["tile.\(id)"].exists, "Missing tile \(id) in supported layout")
         }
@@ -48,8 +72,9 @@ final class NivCarMediaUITests: XCTestCase {
     @MainActor
     func testFavoritesFilterShowsOnlyFavorites() {
         let app = launchApp()
-        app.buttons["favorite.waze"].tap()
-        app.buttons["מועדפים ★"].tap()
+        XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
+        markFavorite("waze", in: app)
+        app.buttons["home.filter.favorites"].tap()
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["tile.youtube"].exists)
     }
@@ -59,6 +84,8 @@ final class NivCarMediaUITests: XCTestCase {
         let app = launchApp()
         app.buttons["tile.youtube"].tap()
         XCTAssertTrue(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].waitForExistence(timeout: 3))
+        // Not driving: the driver question is never asked.
+        XCTAssertFalse(app.staticTexts["driver.question"].exists)
         // From iOS 26 the dialog may appear as a popover without a Cancel button.
         if app.buttons["ביטול"].exists {
             app.buttons["ביטול"].tap()
@@ -68,7 +95,8 @@ final class NivCarMediaUITests: XCTestCase {
     @MainActor
     func testHidingAServiceRemovesItsTile() {
         let app = launchApp()
-        app.buttons["favorite.waze"].tap()
+        XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
+        markFavorite("waze", in: app)
         app.buttons["home.arrange"].tap()
         app.buttons["arrange.visibility.tiktok"].tap()
         app.buttons["arrange.done"].tap()
@@ -79,9 +107,10 @@ final class NivCarMediaUITests: XCTestCase {
     @MainActor
     func testResetLayoutRestoresHiddenServicesAndKeepsFavorites() {
         let app = launchApp()
+        XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
         // Establish the favorite explicitly; the assertion below verifies that
         // resetting layout restores visibility without clearing favorites.
-        app.buttons["favorite.waze"].tap()
+        markFavorite("waze", in: app)
         app.buttons["home.arrange"].tap()
         app.buttons["arrange.visibility.tiktok"].tap()
         app.buttons["arrange.done"].tap()
@@ -91,7 +120,7 @@ final class NivCarMediaUITests: XCTestCase {
         app.buttons["arrange.reset"].tap()
         app.buttons["arrange.done"].tap()
         XCTAssertTrue(app.buttons["tile.tiktok"].waitForExistence(timeout: 3))
-        app.buttons["מועדפים ★"].tap()
+        app.buttons["home.filter.favorites"].tap()
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["tile.youtube"].exists)
     }
@@ -116,35 +145,10 @@ final class NivCarMediaUITests: XCTestCase {
     }
 
     @MainActor
-    func testVideoIsBlockedWhileDriving() {
-        let app = launchApp(driving: true)
-        app.buttons["tile.youtube"].tap()
-        XCTAssertTrue(app.alerts["וידאו חסום בזמן נסיעה"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].exists)
-        app.alerts.buttons["הבנתי"].tap()
-        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 3))
-    }
-
-    @MainActor
-    func testNavigationStillOpensWhileDriving() {
-        let app = launchApp(driving: true)
-        app.buttons["tile.waze"].tap()
-        // The UI-test opener "succeeds" without leaving the app: no alert, no dialog.
-        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2))
-        XCTAssertFalse(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].exists)
-
-        // Prove the drive was really simulated, so this test cannot pass by accident:
-        // in the same launch, video must be blocked. (A whole-screen label/value search
-        // in the settings sheet did this before, but it timed out on slow iPad simulators.)
-        app.buttons["tile.youtube"].tap()
-        XCTAssertTrue(app.alerts["וידאו חסום בזמן נסיעה"].waitForExistence(timeout: 5))
-        app.alerts.buttons["הבנתי"].tap()
-    }
-
-    @MainActor
     func testEmptyFavoritesOffersShowAll() {
         let app = launchApp()
-        app.buttons["מועדפים ★"].tap()
+        XCTAssertTrue(app.buttons["home.filter.favorites"].waitForExistence(timeout: 5))
+        app.buttons["home.filter.favorites"].tap()
         XCTAssertTrue(app.staticTexts["home.empty"].waitForExistence(timeout: 3))
         app.buttons["empty.showAll"].tap()
         XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 3))
@@ -163,8 +167,6 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["arrange.reset"].waitForExistence(timeout: 3))
         app.buttons["arrange.reset"].tap()
         app.buttons["arrange.done"].tap()
-        // The first tile: always on screen, even on small phones where the lazy grid
-        // has not created the last tiles yet.
         XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 3))
     }
 
@@ -175,5 +177,192 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 3))
         app.buttons["settings.done"].tap()
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 3))
+    }
+
+    // MARK: Driving
+
+    /// The title of the driving-safety sheet's "blocked" step.
+    @MainActor
+    private func assertSafetyTitle(_ expected: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let title = app.staticTexts["safety.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3), "No safety screen", file: file, line: line)
+        XCTAssertEqual(title.label, expected, file: file, line: line)
+    }
+
+    /// Closes the driving-safety sheet and waits until it is gone.
+    @MainActor
+    private func closeSafetySheet(_ app: XCUIApplication) {
+        app.buttons["safety.close"].tap()
+        XCTAssertTrue(app.buttons["safety.close"].waitForNonExistence(timeout: 3))
+    }
+
+    /// "Yes, I am the driver": video stays blocked and navigation is offered.
+    @MainActor
+    func testVideoIsBlockedWhileDriving() {
+        let app = launchApp(driving: true)
+        app.buttons["tile.youtube"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].exists)
+        app.buttons["driver.yes"].tap()
+
+        assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+        XCTAssertTrue(app.buttons["safety.navigate.waze"].exists)
+        closeSafetySheet(app)
+        XCTAssertTrue(app.buttons["tile.youtube"].exists)
+
+        // Not asked again during the same drive.
+        app.buttons["tile.netflix"].tap()
+        assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+        XCTAssertFalse(app.staticTexts["driver.question"].exists)
+        closeSafetySheet(app)
+    }
+
+    @MainActor
+    func testNavigationStillOpensWhileDriving() {
+        let app = launchApp(driving: true)
+        app.buttons["tile.waze"].tap()
+        // The UI-test opener "succeeds" without leaving the app: no question, no alert, no dialog.
+        XCTAssertFalse(app.staticTexts["driver.question"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].exists)
+
+        // Prove the drive was really simulated, so this test cannot pass by accident:
+        // in the same launch, video must ask "are you the driver?".
+        app.buttons["tile.youtube"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 5))
+        app.buttons["driver.cancel"].tap()
+        XCTAssertTrue(app.buttons["driver.cancel"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["tile.youtube"].exists)
+    }
+
+    /// "No, I am a passenger": a confirmation, then passenger mode, but video
+    /// still stays blocked (owner decision until the legal review).
+    @MainActor
+    func testPassengerAnswerKeepsVideoBlocked() {
+        let app = launchApp(driving: true)
+        app.buttons["tile.youtube"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3))
+        app.buttons["driver.no"].tap()
+
+        XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 3))
+        app.buttons["passenger.confirm"].tap()
+
+        assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
+        closeSafetySheet(app)
+
+        // Passenger mode is visible, and one tap ends it.
+        XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 3))
+        app.buttons["passenger.end"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForNonExistence(timeout: 3))
+
+        // Back to the driver's rules: blocked without asking again.
+        app.buttons["tile.youtube"].tap()
+        assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+        XCTAssertFalse(app.staticTexts["driver.question"].exists)
+        closeSafetySheet(app)
+    }
+
+    @MainActor
+    func testCancellingThePassengerConfirmationOpensNothing() {
+        let app = launchApp(driving: true)
+        app.buttons["tile.netflix"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3))
+        app.buttons["driver.no"].tap()
+        XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 3))
+        app.buttons["passenger.cancel"].tap()
+        XCTAssertTrue(app.buttons["passenger.cancel"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["tile.netflix"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["passenger.badge"].exists)
+    }
+
+    /// With the question turned off, everyone is the driver, as in 0.1.x.
+    @MainActor
+    func testDriverQuestionCanBeTurnedOff() {
+        let app = launchApp(driving: true)
+        app.buttons["home.settings"].tap()
+        let asks = app.switches["settings.asksIfDriver"]
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 3))
+        scrollTo(asks, in: app)
+        XCTAssertEqual(asks.value as? String, "1")
+        toggle(asks)
+        XCTAssertEqual(asks.value as? String, "0")
+        app.buttons["settings.done"].tap()
+
+        app.buttons["tile.youtube"].tap()
+        assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+        XCTAssertFalse(app.staticTexts["driver.question"].exists)
+        closeSafetySheet(app)
+    }
+
+    // MARK: Designs
+
+    @MainActor
+    private func openThemePicker(_ app: XCUIApplication) {
+        app.buttons["home.settings"].tap()
+        let row = app.buttons["settings.theme"]
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        XCTAssertTrue(app.buttons["theme.noir"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    private func closeThemePicker(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 3))
+        app.buttons["settings.done"].tap()
+    }
+
+    @MainActor
+    private func settingsThemeRowShows(_ name: String, in app: XCUIApplication) -> Bool {
+        let row = app.buttons["settings.theme"]
+        let text = row.label + " " + ((row.value as? String) ?? "")
+        return text.contains(name) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists
+    }
+
+    @MainActor
+    func testThemePickerShowsFourDesignsWithNoirSelected() {
+        let app = launchApp()
+        openThemePicker(app)
+        for id in ["noir", "grandTouring", "corsa", "pure"] {
+            XCTAssertTrue(app.buttons["theme.\(id)"].exists, "Missing design \(id)")
+        }
+        XCTAssertTrue(app.buttons["theme.noir"].isSelected)
+        XCTAssertFalse(app.buttons["theme.corsa"].isSelected)
+    }
+
+    @MainActor
+    func testChoosingADesignAppliesAtOnce() {
+        let app = launchApp()
+        openThemePicker(app)
+        app.buttons["theme.corsa"].tap()
+        XCTAssertTrue(app.buttons["theme.corsa"].isSelected)
+        XCTAssertFalse(app.buttons["theme.noir"].isSelected)
+        closeThemePicker(app)
+        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 3))
+        app.buttons["home.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 3))
+        XCTAssertTrue(settingsThemeRowShows("Corsa", in: app))
+    }
+
+    /// Fresh install opens in design 1; a chosen design survives closing the app.
+    @MainActor
+    func testChosenDesignSurvivesRelaunch() {
+        var app = launchApp(extra: ["-uiTestingPersistent", "-uiTestingResetStore"])
+        app.buttons["home.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 3))
+        XCTAssertTrue(settingsThemeRowShows("Noir", in: app))
+        app.buttons["settings.theme"].tap()
+        XCTAssertTrue(app.buttons["theme.pure"].waitForExistence(timeout: 3))
+        app.buttons["theme.pure"].tap()
+        closeThemePicker(app)
+        app.terminate()
+
+        app = launchApp(extra: ["-uiTestingPersistent"])
+        app.buttons["home.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 5))
+        XCTAssertTrue(settingsThemeRowShows("Pure", in: app))
+        app.buttons["settings.theme"].tap()
+        XCTAssertTrue(app.buttons["theme.pure"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["theme.pure"].isSelected)
     }
 }

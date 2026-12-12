@@ -383,6 +383,39 @@ if (Test-Path $policyPath -PathType Leaf) {
     Add-Result FAIL 'SafetyPolicy.swift is missing'
 }
 
+# The four designs only draw. Every tap on a service goes through
+# HomeViewModel.select, where the one shared safety decision is made, so the
+# design files must never open apps or pages, or answer safety steps themselves.
+$designFiles = @()
+foreach ($folder in 'App/DesignSystem', 'App/Features/Home/Layouts') {
+    $path = Get-ProjectPath $folder
+    if (Test-Path $path -PathType Container) {
+        $designFiles += @(Get-ChildItem $path -Filter '*.swift' -File -Recurse)
+    }
+}
+$pickerPath = Get-ProjectPath 'App/Features/Settings/ThemePickerView.swift'
+if (Test-Path $pickerPath -PathType Leaf) { $designFiles += Get-Item $pickerPath }
+$designForbidden = [ordered]@{
+    'opens apps or links'        = '\bUIApplication\b|\bopenURL\b|\.open\(|\bURLOpening\b|\bLaunchExecutor\b|\bLaunchPlanner\b'
+    'shows web pages'            = '\bSFSafariViewController\b|\bWKWebView\b|\bpresentInAppBrowser\b'
+    'decides safety itself'      = '\bSafetyPolicy\b|\bconfirmParked\b|\banswerDriverQuestion\b|\bconfirmPassenger\b|\bupdateDrivingState\b|\bdeclareDriver\b'
+}
+$designViolations = 0
+foreach ($file in $designFiles) {
+    $text = Read-Utf8 $file.FullName
+    foreach ($rule in $designForbidden.GetEnumerator()) {
+        if ($text -match $rule.Value) {
+            $designViolations++
+            Add-Result FAIL ('Design file {0} {1}' -f (Get-RelativePath $file.FullName), $rule.Key) 'Designs only draw. Route every tap through context.select (HomeViewModel.select) so the shared safety decision applies.'
+        }
+    }
+}
+if ($designFiles.Count -eq 0) {
+    Add-Result FAIL 'No design files found (App/DesignSystem, App/Features/Home/Layouts)'
+} elseif ($designViolations -eq 0) {
+    Add-Result PASS ('The {0} design files only draw: no app opening, no web views, no safety decisions of their own' -f $designFiles.Count)
+}
+
 # Secrets and signing material must never be in the project.
 $skipFolders = '[\\/](\.git|\.build|\.swiftpm|DerivedData|build|node_modules|[^\\/]+\.xcodeproj)[\\/]'
 $allFiles = @(Get-ChildItem $repo -Recurse -File -Force | Where-Object { $_.FullName -notmatch $skipFolders })

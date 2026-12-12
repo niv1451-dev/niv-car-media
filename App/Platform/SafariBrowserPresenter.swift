@@ -23,7 +23,8 @@ final class SafariBrowserPresenter: BrowserPresenting {
         configuration.barCollapsingEnabled = true
 
         let safari = SFSafariViewController(url: url, configuration: configuration)
-        safari.preferredBarTintColor = UIColor(Theme.panel)
+        // A neutral near-black that sits well with all four designs.
+        safari.preferredBarTintColor = UIColor(red: 0.067, green: 0.078, blue: 0.098, alpha: 1)
         safari.preferredControlTintColor = .white
         safari.dismissButtonStyle = .close
         safari.modalPresentationStyle = .fullScreen

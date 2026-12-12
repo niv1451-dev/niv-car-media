@@ -1,108 +1,214 @@
 import NivCarMediaCore
 import SwiftUI
 
-/// A large, touch-friendly tile (minimum 132pt tall, whole surface tappable).
-struct ServiceTileView: View {
-    let service: MediaService
-    let isFavorite: Bool
-    let onOpen: () -> Void
-    let onToggleFavorite: () -> Void
+// Building blocks that every home design shares, so that accessibility,
+// identifiers and favorites behave the same in all four.
 
-    private var hint: LocalizedStringKey {
-        service.drivingUsage == .parkedOnly
-            ? "פותח את השירות. לשימוש כשהרכב חונה בלבד."
-            : "פותח את השירות."
-    }
-
-    private var favoriteActionTitle: LocalizedStringKey {
-        isFavorite ? "הסר מהמועדפים" : "הוסף למועדפים"
-    }
-
-    var body: some View {
-        Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 0) {
-                ServiceIconView(brand: service.brand, size: 54)
-                Spacer(minLength: 16)
-                Text(verbatim: service.displayName)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(verbatim: service.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(Theme.textMuted)
-                    .lineLimit(1)
-                    .padding(.top, 3)
-            }
-            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-            .padding(16)
-            .background { TileBackground(glow: Color(service.brand.glow)) }
-            .contentShape(.rect(cornerRadius: Theme.tileCornerRadius))
-        }
-        .buttonStyle(PressableTileStyle())
-        .accessibilityLabel(Text(verbatim: "\(service.displayName), \(service.subtitle)"))
-        .accessibilityHint(hint)
-        .accessibilityIdentifier("tile.\(service.id.rawValue)")
-        .overlay(alignment: .topTrailing) {
-            FavoriteButton(isFavorite: isFavorite, serviceName: service.displayName, action: onToggleFavorite)
-                .accessibilityIdentifier("favorite.\(service.id.rawValue)")
-                .padding(8)
-        }
-        .contextMenu {
-            Button(favoriteActionTitle, systemImage: isFavorite ? "star.slash" : "star", action: onToggleFavorite)
-        }
+extension View {
+    /// Makes a drawn service element a proper, testable service button:
+    /// one VoiceOver element, the `tile.<id>` identifier, a hint that says when
+    /// it opens, and "add to favorites" on long press and as a VoiceOver action.
+    func serviceTile(_ service: MediaService, context: HomeLayoutContext) -> some View {
+        modifier(ServiceTileModifier(service: service, context: context))
     }
 }
 
-struct FavoriteButton: View {
-    let isFavorite: Bool
-    let serviceName: String
-    let action: () -> Void
+private struct ServiceTileModifier: ViewModifier {
+    let service: MediaService
+    let context: HomeLayoutContext
+
+    func body(content: Content) -> some View {
+        let favorite = context.isFavorite(service)
+        let favoriteTitle: LocalizedStringKey = favorite ? "הסר מהמועדפים" : "הוסף למועדפים"
+        content
+            .accessibilityLabel(Text(verbatim: "\(service.displayName), \(service.subtitle)"))
+            .accessibilityValue(value(favorite: favorite))
+            .accessibilityHint(hint)
+            .accessibilityIdentifier("tile.\(service.id.rawValue)")
+            .contextMenu {
+                Button(favoriteTitle, systemImage: favorite ? "star.slash" : "star") {
+                    context.model.toggleFavorite(service.id)
+                }
+            }
+            .accessibilityAction(named: Text(favoriteTitle)) {
+                context.model.toggleFavorite(service.id)
+            }
+    }
+
+    private func value(favorite: Bool) -> Text {
+        switch (context.isLocked(service), favorite) {
+        case (true, true): Text("נעול בנסיעה, מועדף")
+        case (true, false): Text("נעול בנסיעה")
+        case (false, true): Text("מועדף")
+        case (false, false): Text(verbatim: "")
+        }
+    }
+
+    private var hint: Text {
+        if context.isLocked(service) {
+            return Text("וידאו לא נפתח בזמן נסיעה. הקשה מציגה הסבר וחלופות.")
+        }
+        return service.drivingUsage == .parkedOnly
+            ? Text("פותח את השירות. לשימוש כשהרכב חונה בלבד.")
+            : Text("פותח את השירות.")
+    }
+}
+
+/// "הכול · מועדפים": which services the home screen shows.
+struct FilterToggle: View {
+    let context: HomeLayoutContext
+    let style: ThemeStyle
+    var font: Font = .subheadline
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: isFavorite ? "star.fill" : "star")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(isFavorite ? Theme.favorite : Theme.textMuted)
-                .frame(width: 34, height: 34)
-                .background(
-                    isFavorite ? Theme.favorite.opacity(0.12) : Color.white.opacity(0.05),
-                    in: .rect(cornerRadius: 11, style: .continuous)
-                )
-                .frame(width: 44, height: 44) // Apple's minimum touch target
+        HStack(spacing: 2) {
+            option("הכול", filter: .all, identifier: "home.filter.all")
+            Text(verbatim: "·").foregroundStyle(style.text3).accessibilityHidden(true)
+            option("מועדפים", filter: .favorites, identifier: "home.filter.favorites")
+        }
+    }
+
+    private func option(_ title: LocalizedStringKey, filter: HomeFilter, identifier: String) -> some View {
+        let selected = context.model.filter == filter
+        return Button {
+            context.setFilter(filter)
+        } label: {
+            Text(title)
+                .font(font.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? style.text : style.text3)
+                .padding(.bottom, 3)
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Rectangle().fill(style.accent).frame(height: 1.5)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isFavorite ? Text("הסר את \(serviceName) מהמועדפים") : Text("הוסף את \(serviceName) למועדפים"))
-        .accessibilityAddTraits(isFavorite ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
     }
 }
 
-struct TileBackground: View {
-    let glow: Color
+/// Explains an empty home screen and offers the one action that fixes it.
+struct ThemedEmptyState: View {
+    let reason: HomeState.EmptyReason
+    let style: ThemeStyle
+    let onShowAll: () -> Void
+    let onArrange: () -> Void
+
+    private var message: LocalizedStringKey {
+        switch reason {
+        case .noFavorites: "עדיין לא סימנת מועדפים.\nאפשר לסמן במסך הסידור, או בלחיצה ארוכה על שירות."
+        case .favoritesHidden: "כל המועדפים שלך מוסתרים.\nאפשר להחזיר אותם במסך הסידור."
+        case .allHidden: "כל השירותים מוסתרים.\nאפשר להחזיר אותם במסך הסידור."
+        }
+    }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.tileCornerRadius, style: .continuous)
-        shape
-            .fill(LinearGradient(colors: [Theme.tileTop, Theme.tileBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(alignment: .topLeading) {
-                Circle()
-                    .fill(glow)
-                    .frame(width: 130, height: 130)
-                    .blur(radius: 34)
-                    .opacity(0.16)
-                    .offset(x: -40, y: -55)
+        VStack(spacing: 16) {
+            Text(message)
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(style.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("home.empty")
+
+            switch reason {
+            case .noFavorites:
+                emptyButton("הצג את כל השירותים", identifier: "empty.showAll", action: onShowAll)
+            case .favoritesHidden, .allHidden:
+                emptyButton("פתח את מסך הסידור", identifier: "empty.arrange", action: onArrange)
             }
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(Theme.tileStroke, lineWidth: 1) }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 12)
+        .overlay {
+            RoundedRectangle(cornerRadius: max(style.cornerRadius, 8), style: .continuous)
+                .strokeBorder(style.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+        // No identifier on the container: SwiftUI would push it down to the
+        // button and overwrite its own identifier.
+    }
+
+    private func emptyButton(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(style.text)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(style.surfaceStrong, in: .rect(cornerRadius: min(style.cornerRadius, 12), style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
-struct PressableTileStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .brightness(configuration.isPressed ? 0.04 : 0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+/// The safety reminder at the bottom of the home screen ("הצג הודעת בטיחות").
+struct SafetyHint: View {
+    let status: DriveStatus
+    let style: ThemeStyle
+
+    var body: some View {
+        Label {
+            Text(status.isMoving
+                ? "לנהג: השליטה הבטוחה היא במסך הרכב (CarPlay) ובכפתורי ההגה. וידאו נפתח רק בחניה."
+                : "שירותי וידאו מיועדים לשימוש כשהרכב חונה בלבד. בזמן נסיעה, Waze ו-Google Maps זמינות ב-CarPlay דרך האפליקציות שלהן.")
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "checkmark.shield")
+        }
+        .font(.footnote)
+        .foregroundStyle(style.text3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("home.safetyNotice")
+    }
+}
+
+/// Brand and version, at the very bottom of the home screen.
+struct VersionFooter: View {
+    let style: ThemeStyle
+
+    var body: some View {
+        Text(verbatim: "NIV CAR MEDIA · \(AppInfo.version)")
+            .font(.caption2)
+            .tracking(1)
+            .foregroundStyle(style.text3)
+            .frame(maxWidth: .infinity)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityIdentifier("home.version")
+    }
+}
+
+/// The small lock drawn on video while driving.
+struct LockBadge: View {
+    let style: ThemeStyle
+    var size: CGFloat = 22
+
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(style.caution)
+            .frame(width: size, height: size)
+            .background(style.surfaceStrong, in: .circle)
+            .overlay { Circle().strokeBorder(style.caution.opacity(0.6), lineWidth: 1) }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A non-interactive star that marks a favorite.
+struct FavoriteMark: View {
+    let style: ThemeStyle
+    var size: CGFloat = 12
+
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(style.favorite)
+            .accessibilityHidden(true)
     }
 }

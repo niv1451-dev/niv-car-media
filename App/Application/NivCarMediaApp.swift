@@ -12,7 +12,8 @@ struct NivCarMediaApp: App {
                 // The product is Hebrew-first; force RTL even if the device language is English.
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he_IL"))
-                .tint(Theme.accent)
+                // Switches, pickers and links follow the chosen design.
+                .tint(ThemeStyle(model.theme).accent)
         }
     }
 }
