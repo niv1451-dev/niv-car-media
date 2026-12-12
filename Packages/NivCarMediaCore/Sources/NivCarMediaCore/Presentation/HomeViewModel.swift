@@ -64,7 +64,7 @@ public final class HomeViewModel {
     public var pendingParkedConfirmation: MediaService?
     public var notice: UserNotice?
     public private(set) var isLaunching = false
-    public var drivingState: DrivingState = .unknown
+    public private(set) var drivingState: DrivingState = .unknown
 
     private let store: any PreferencesStore
     private let executor: LaunchExecutor
@@ -116,11 +116,6 @@ public final class HomeViewModel {
         set { mutate { $0.updateSettings { $0.showSafetyNotice = newValue } } }
     }
 
-    public var confirmBeforeParkedOnly: Bool {
-        get { state.preferences.confirmBeforeParkedOnly }
-        set { mutate { $0.updateSettings { $0.confirmBeforeParkedOnly = newValue } } }
-    }
-
     public var hapticsEnabled: Bool {
         get { state.preferences.hapticsEnabled }
         set { mutate { $0.updateSettings { $0.hapticsEnabled = newValue } } }
@@ -136,6 +131,18 @@ public final class HomeViewModel {
         set { if !newValue { notice = nil } }
     }
 
+    /// Receives a conservative motion classification from the platform layer.
+    /// Unknown never means parked. If motion is detected while a confirmation
+    /// dialog is open, the pending video launch is cancelled immediately.
+    public func updateDrivingState(_ newState: DrivingState) {
+        guard drivingState != newState else { return }
+        drivingState = newState
+        if newState == .driving, let pending = pendingParkedConfirmation {
+            pendingParkedConfirmation = nil
+            notice = .blockedWhileDriving(pending)
+        }
+    }
+
     // MARK: Launching
 
     /// Entry point for a tile tap.
@@ -144,8 +151,7 @@ public final class HomeViewModel {
 
         switch SafetyPolicy.decision(
             for: service,
-            drivingState: drivingState,
-            confirmBeforeParkedOnly: state.preferences.confirmBeforeParkedOnly
+            drivingState: drivingState
         ) {
         case .proceed:
             await open(service)

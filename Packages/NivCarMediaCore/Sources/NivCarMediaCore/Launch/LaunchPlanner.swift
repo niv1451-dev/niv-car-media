@@ -45,7 +45,11 @@ public struct LaunchPlanner: Sendable {
                 ? [.inAppBrowser(service.webURL)]
                 : appSteps(for: service) + [fallbackStep(for: service)]
         case .systemBrowser:
-            steps = [.systemBrowser(service.webURL)]
+            // Do not send services with unusable mobile web fallbacks to a dead-end page.
+            // Try the native app first and use the App Store as the final fallback.
+            steps = service.webFallbackUsable
+                ? [.systemBrowser(service.webURL)]
+                : appSteps(for: service) + [fallbackStep(for: service)]
         }
         return steps.removingDuplicates()
     }

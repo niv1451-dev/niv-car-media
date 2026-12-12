@@ -16,7 +16,7 @@ struct UserPreferencesTests {
         #expect(prefs.order == catalog.ids)
         #expect(prefs.favorites.isEmpty && prefs.hidden.isEmpty)
         #expect(prefs.filter == .all && prefs.openMode == .preferApp)
-        #expect(prefs.showClock && prefs.showSafetyNotice && prefs.confirmBeforeParkedOnly && prefs.hapticsEnabled)
+        #expect(prefs.showClock && prefs.showSafetyNotice && prefs.hapticsEnabled)
         #expect(prefs.schemaVersion == UserPreferences.currentSchemaVersion)
     }
 
@@ -25,7 +25,7 @@ struct UserPreferencesTests {
         let original = UserPreferences(
             order: [.netflix, .waze, .youtube, .googleMaps, .tiktok, .channel13],
             favorites: [.waze, .netflix], hidden: [.tiktok], filter: .favorites, openMode: .inAppBrowser,
-            showClock: false, showSafetyNotice: false, confirmBeforeParkedOnly: false, hapticsEnabled: false
+            showClock: false, showSafetyNotice: false, hapticsEnabled: false
         )
         let data = try JSONEncoder().encode(original)
         #expect(try JSONDecoder().decode(UserPreferences.self, from: data) == original)
@@ -48,6 +48,13 @@ struct UserPreferencesTests {
         #expect(prefs.openMode == .preferApp)
         #expect(prefs.showClock == true)
         #expect(prefs.hapticsEnabled == false)
+    }
+
+    @Test("Legacy safety toggle is ignored when reading older saved preferences")
+    func ignoresLegacySafetyToggle() throws {
+        let prefs = try decode("{\"confirmBeforeParkedOnly\":false,\"showClock\":false}")
+        #expect(prefs.showClock == false)
+        #expect(prefs == UserPreferences(showClock: false))
     }
 
     @Test("Reconcile drops unknown and duplicate IDs and appends new services")

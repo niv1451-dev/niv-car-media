@@ -1,12 +1,20 @@
 import NivCarMediaCore
 import SwiftUI
 
+private enum HomeSheet: String, Identifiable {
+    case settings
+    case arrange
+
+    var id: String { rawValue }
+}
+
 struct HomeView: View {
     @Bindable var model: HomeViewModel
-    @State private var isShowingSettings = false
-    @State private var isShowingArrange = false
+    @State private var activeSheet: HomeSheet?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var motionMonitor = MotionDrivingMonitor()
 
     /// Adaptive columns: 2 on small phones, 3 on large phones in landscape, more on iPad.
     private var columns: [GridItem] {
@@ -37,13 +45,30 @@ struct HomeView: View {
             .frame(maxWidth: 980)
             .frame(maxWidth: .infinity)
         }
+        .onAppear {
+            startMotionMonitoring()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                startMotionMonitoring()
+            } else {
+                motionMonitor.stop()
+                model.updateDrivingState(.unknown)
+            }
+        }
+        .onDisappear {
+            motionMonitor.stop()
+            model.updateDrivingState(.unknown)
+        }
         .scrollIndicators(.hidden)
         .background { AppBackground() }
-        .sheet(isPresented: $isShowingSettings) {
-            SettingsView(model: model)
-        }
-        .sheet(isPresented: $isShowingArrange) {
-            ArrangeServicesView(model: model)
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings:
+                SettingsView(model: model)
+            case .arrange:
+                ArrangeServicesView(model: model)
+            }
         }
         .confirmationDialog(
             "השירות מיועד לשימוש כשהרכב חונה",
@@ -51,14 +76,14 @@ struct HomeView: View {
             titleVisibility: .visible,
             presenting: model.pendingParkedConfirmation
         ) { service in
-            Button("הרכב חונה – פתח את \(service.displayName)") {
+            Button("אני מאשר שהרכב חונה – פתח את \(service.displayName)") {
                 Task { await model.confirmParked(service) }
             }
             Button("ביטול", role: .cancel) {
                 model.cancelPendingLaunch()
             }
         } message: { _ in
-            Text("אין לצפות בתוכן וידאו בזמן נהיגה.")
+            Text("אין לצפות בתוכן וידאו בזמן נהיגה. אם הרכב אינו חונה בבטחה, בחר בביטול.")
         }
         .alert(
             model.notice?.title ?? "",
@@ -71,11 +96,18 @@ struct HomeView: View {
         }
     }
 
+    private func startMotionMonitoring() {
+        guard scenePhase == .active else { return }
+        motionMonitor.start { state in
+            model.updateDrivingState(state)
+        }
+    }
+
     // MARK: Sections
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: "YOUR PERSONAL DRIVE HUB")
+            Text(verbatim: "מרכז המולטימדיה שלך")
                 .font(.caption2.weight(.heavy))
                 .tracking(2)
                 .foregroundStyle(Theme.accentSoft)
@@ -97,10 +129,10 @@ struct HomeView: View {
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 8)
                 ToolbarIconButton(systemName: "arrow.up.arrow.down", label: "סידור האפליקציות", identifier: "home.arrange") {
-                    isShowingArrange = true
+                    activeSheet = .arrange
                 }
                 ToolbarIconButton(systemName: "gearshape.fill", label: "הגדרות", identifier: "home.settings") {
-                    isShowingSettings = true
+                    activeSheet = .settings
                 }
             }
             Picker("סינון", selection: $model.filter) {

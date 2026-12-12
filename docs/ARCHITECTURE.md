@@ -18,7 +18,7 @@ niv-car-media/
 │  │  ├─ Preferences/           # UserPreferences (JSON עם גרסה), PreferencesStore
 │  │  ├─ Presentation/          # HomeState (לוגיקה טהורה), HomeViewModel (@Observable)
 │  │  └─ Support/               # RGBAColor
-│  └─ Tests/NivCarMediaCoreTests/   # 53 בדיקות (Swift Testing)
+│  └─ Tests/NivCarMediaCoreTests/   # 55 בדיקות (Swift Testing)
 ├─ App/                         # אפליקציית iOS (SwiftUI)
 │  ├─ Application/              # @main ו-composition root
 │  ├─ Features/Home|Arrange|Settings/
@@ -82,4 +82,9 @@ LaunchExecutor  מנסה לפי הסדר ועוצר בהצלחה הראשונה
 | SFSafariViewController ולא WKWebView | Apple דורשת WebKit. SFSafariViewController מאובטח, משתף cookies עם Safari ופשוט יותר לתחזוקה |
 | בלי לוגואים רשמיים | App Review 4.1(c) ו-5.2.1. יש מקום מוכן ב-Assets (`logo.<id>`) |
 | בלי CarPlay scene | אין קטגוריה לגיטימית. ראה [CARPLAY.md](CARPLAY.md) |
-| זיהוי נסיעה (Core Motion) נדחה לשלב הבא | ה-API מוכן (`DrivingState`). דורש הרשאת Motion ובדיקה ברכב |
+| זיהוי חניה אוטומטי נדחה | Core Motion משמש רק כאות חד-כיווני לזיהוי פעילות automotive. הוא אינו מוכיח שהרכב חונה, ולכן מצב לא ידוע מחייב אישור מפורש בכל פתיחת וידאו; המנגנון הוא אמצעי עזר ולא נעילת בטיחות מוסמכת. |
+
+
+## Motion safety integration (0.1.4–0.1.6)
+
+The iOS app uses `CMMotionActivityManager` only as a one-way driving detector. An automotive activity with medium or high confidence maps to `DrivingState.driving`. All other activity, unavailable sensors, and missing permission map to `unknown`. The app never maps stationary/no-motion to `parked`. Video launched from `unknown` still requires an explicit parked confirmation. If driving is detected while that confirmation is pending, the pending launch is cancelled. Updates run only while the app is active; returning to background resets the state to `unknown`. This is a conservative assistive signal, not a certified vehicle interlock.

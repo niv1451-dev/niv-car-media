@@ -15,6 +15,7 @@ struct SettingsView: View {
                             Text(mode.title).tag(mode)
                         }
                     }
+                    .accessibilityIdentifier("settings.openMode")
                 } header: {
                     Text("פתיחת שירותים")
                 } footer: {
@@ -23,19 +24,25 @@ struct SettingsView: View {
 
                 Section("תצוגה") {
                     Toggle("הצג שעון", isOn: $model.showClock)
+                        .accessibilityIdentifier("settings.showClock")
                     Toggle("הצג הודעת בטיחות", isOn: $model.showSafetyNotice)
+                        .accessibilityIdentifier("settings.showSafetyNotice")
                 }
 
                 Section {
-                    Toggle("בקש אישור לפני פתיחת וידאו", isOn: $model.confirmBeforeParkedOnly)
+                    Label("וידאו נפתח רק לאחר אישור שהרכב חונה", systemImage: "lock.shield")
+                        .foregroundStyle(Theme.textPrimary)
+                    LabeledContent("מצב זיהוי תנועה", value: model.drivingState.settingsTitle)
+                        .accessibilityIdentifier("settings.motionStatus")
                 } header: {
                     Text("בטיחות")
                 } footer: {
-                    Text("אם האפליקציה מזהה נסיעה, וידאו לא ייפתח בכלל. האישור נדרש כשמצב הרכב לא ידוע.")
+                    Text("האפליקציה משתמשת ב-Core Motion כדי לזהות סימנים חיוביים של פעילות רכב. אם מזוהה נסיעה, פתיחת וידאו נחסמת. אם לא מזוהה נסיעה, אין בכך הוכחה שהרכב חונה: במצב לא ידוע עדיין נדרש אישור מפורש בכל ניסיון לפתוח וידאו. זיהוי התנועה הוא אמצעי עזר בלבד ואינו מנגנון בטיחות מוסמך.")
                 }
 
                 Section("משוב") {
                     Toggle("רטט במגע", isOn: $model.hapticsEnabled)
+                        .accessibilityIdentifier("settings.hapticsEnabled")
                 }
 
                 Section {
@@ -69,6 +76,16 @@ struct SettingsView: View {
             } message: {
                 Text("המועדפים, הסדר וההעדפות יחזרו לברירת המחדל.")
             }
+        }
+    }
+}
+
+private extension DrivingState {
+    var settingsTitle: String {
+        switch self {
+        case .unknown: "לא ידוע – נדרש אישור חניה"
+        case .parked: "חונה"
+        case .driving: "זוהתה נסיעה – וידאו חסום"
         }
     }
 }

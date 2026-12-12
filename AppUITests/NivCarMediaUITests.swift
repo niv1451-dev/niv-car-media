@@ -26,6 +26,17 @@ final class NivCarMediaUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeControlsRemainAvailableAcrossSupportedLayouts() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.settings"].exists)
+        XCTAssertTrue(app.segmentedControls["home.filter"].exists)
+        for id in serviceIDs {
+            XCTAssertTrue(app.buttons["tile.\(id)"].exists, "Missing tile \(id) in supported layout")
+        }
+    }
+
+    @MainActor
     func testFavoritesFilterShowsOnlyFavorites() {
         let app = launchApp()
         app.buttons["favorite.waze"].tap()
@@ -48,11 +59,48 @@ final class NivCarMediaUITests: XCTestCase {
     @MainActor
     func testHidingAServiceRemovesItsTile() {
         let app = launchApp()
+        app.buttons["favorite.waze"].tap()
         app.buttons["home.arrange"].tap()
         app.buttons["arrange.visibility.tiktok"].tap()
         app.buttons["arrange.done"].tap()
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["tile.tiktok"].exists)
+    }
+
+    @MainActor
+    func testResetLayoutRestoresHiddenServicesAndKeepsFavorites() {
+        let app = launchApp()
+        // Establish the favorite explicitly; the assertion below verifies that
+        // resetting layout restores visibility without clearing favorites.
+        app.buttons["favorite.waze"].tap()
+        app.buttons["home.arrange"].tap()
+        app.buttons["arrange.visibility.tiktok"].tap()
+        app.buttons["arrange.done"].tap()
+        XCTAssertFalse(app.buttons["tile.tiktok"].exists)
+
+        app.buttons["home.arrange"].tap()
+        app.buttons["arrange.reset"].tap()
+        app.buttons["arrange.done"].tap()
+        XCTAssertTrue(app.buttons["tile.tiktok"].waitForExistence(timeout: 3))
+        app.buttons["מועדפים ★"].tap()
+        XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["tile.youtube"].exists)
+    }
+
+    @MainActor
+    func testSettingsPreferencesPersistWhenSheetIsReopened() {
+        let app = launchApp()
+        app.buttons["home.settings"].tap()
+
+        let showClock = app.switches["settings.showClock"]
+        XCTAssertTrue(showClock.waitForExistence(timeout: 3))
+        XCTAssertEqual(showClock.value as? String, "1")
+        showClock.tap()
+        XCTAssertEqual(showClock.value as? String, "0")
+
+        app.buttons["settings.done"].tap()
+        app.buttons["home.settings"].tap()
+        XCTAssertEqual(app.switches["settings.showClock"].value as? String, "0")
     }
 
     @MainActor

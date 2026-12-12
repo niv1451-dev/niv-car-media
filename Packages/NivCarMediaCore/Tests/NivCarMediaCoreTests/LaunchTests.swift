@@ -24,12 +24,13 @@ struct LaunchPlannerTests {
         #expect(plan.last == .inAppBrowser(url("https://maps.google.com/")))
     }
 
-    @Test("Netflix ends at the App Store, never at a website that cannot play")
+    @Test("Netflix never falls back to a mobile website that cannot play")
     func netflixFallsBackToAppStore() {
-        for mode in [OpenMode.preferApp, .inAppBrowser] {
+        for mode in OpenMode.allCases {
             let plan = planner.plan(for: catalog.required(.netflix), mode: mode)
             #expect(plan.last == .appStore(url("https://apps.apple.com/app/id363590051")), "\(mode)")
             #expect(!plan.contains(.inAppBrowser(url("https://www.netflix.com/"))), "\(mode)")
+            #expect(!plan.contains(.systemBrowser(url("https://www.netflix.com/"))), "\(mode)")
         }
     }
 
@@ -43,6 +44,32 @@ struct LaunchPlannerTests {
     func systemBrowserMode() {
         let plan = planner.plan(for: catalog.required(.waze), mode: .systemBrowser)
         #expect(plan == [.systemBrowser(url("https://www.waze.com/live-map/"))])
+    }
+
+    @Test("Every service uses the expected final fallback in app-preferred mode")
+    func appPreferredFallbacks() {
+        for service in catalog.services {
+            let plan = planner.plan(for: service, mode: .preferApp)
+            if service.webFallbackUsable {
+                #expect(plan.last == .inAppBrowser(service.webURL), "\(service.id)")
+            } else if let appStoreURL = service.appStoreURL {
+                #expect(plan.last == .appStore(appStoreURL), "\(service.id)")
+            } else {
+                Issue.record("\(service.id) has no usable final fallback")
+            }
+        }
+    }
+
+    @Test("Every configured app link is attempted before the final fallback")
+    func appLinksPrecedeFallback() {
+        for service in catalog.services {
+            let plan = planner.plan(for: service, mode: .preferApp)
+            let plannedLinks = plan.compactMap { step -> URL? in
+                if case let .openApp(url, _) = step { return url }
+                return nil
+            }
+            #expect(plannedLinks == service.appLinks.map(\.url), "\(service.id)")
+        }
     }
 
     @Test("Every service has a non-empty plan in every mode, without duplicate steps")
@@ -121,17 +148,18 @@ struct SafetyPolicyTests {
     @Test("Navigation always proceeds", arguments: [DrivingState.unknown, .parked, .driving])
     func navigation(state: DrivingState) {
         for id in [ServiceID.waze, .googleMaps] {
-            #expect(SafetyPolicy.decision(for: catalog.required(id), drivingState: state, confirmBeforeParkedOnly: true) == .proceed)
+            #expect(SafetyPolicy.decision(for: catalog.required(id), drivingState: state) == .proceed)
         }
     }
 
-    @Test("Video rules")
+    @Test("Every parked-only service is blocked while driving and asks when motion is unknown")
     func video() {
-        let youtube = catalog.required(.youtube)
-        #expect(SafetyPolicy.decision(for: youtube, drivingState: .driving, confirmBeforeParkedOnly: false) == .blockedWhileDriving)
-        #expect(SafetyPolicy.decision(for: youtube, drivingState: .driving, confirmBeforeParkedOnly: true) == .blockedWhileDriving)
-        #expect(SafetyPolicy.decision(for: youtube, drivingState: .parked, confirmBeforeParkedOnly: true) == .proceed)
-        #expect(SafetyPolicy.decision(for: youtube, drivingState: .unknown, confirmBeforeParkedOnly: true) == .confirmParked)
-        #expect(SafetyPolicy.decision(for: youtube, drivingState: .unknown, confirmBeforeParkedOnly: false) == .proceed)
+        let videoServices = catalog.services.filter { $0.drivingUsage == .parkedOnly }
+        #expect(videoServices.count == 4)
+        for service in videoServices {
+            #expect(SafetyPolicy.decision(for: service, drivingState: .driving) == .blockedWhileDriving, "\(service.id)")
+            #expect(SafetyPolicy.decision(for: service, drivingState: .parked) == .proceed, "\(service.id)")
+            #expect(SafetyPolicy.decision(for: service, drivingState: .unknown) == .confirmParked, "\(service.id)")
+        }
     }
 }

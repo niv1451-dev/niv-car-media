@@ -7,7 +7,7 @@
 
 לכן:
 - **מחשב ה-Windows שלך לא נבדק עדיין.** הכנתי סקריפט קריאה-בלבד שמפיק את הדוח: `scripts/check-env.ps1`.
-- הקוד נבנה ונבדק בקונטיינר. Swift רץ ב-Linux בדיוק כמו ב-WSL, ולכן התוצאות רלוונטיות גם אצלך.
+- הקוד נבנה בקונטיינר Linux. בבדיקה הנוכחית (Swift 6.2.1) `swift build` עובר, אך הרצת `swift test` נעצרת בשלב קישור של `libswiftObservation`. לכן עדכנתי את CI ל-Swift 6.4.3 על Ubuntu, ויש לאמת את 55 הבדיקות בהרצת CI בפועל לפני שמסתמכים עליהן.
 
 ### איך להריץ את הבדיקה ב-Windows
 1. פתח PowerShell בתיקיית הפרויקט.
@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 | Claude Code | 2.1.345 |
 | GitHub CLI | 2.89.0 |
 | Python | 3.13.18, עם Pillow 12.3 |
-| **Swift** | **6.4.4**. הותקן בסשן הזה מ-swift.org |
+| **Swift** | **6.4.4** היה בסשן Claude המקורי; בסביבת הביקורת הנוכחית מותקן Swift 6.2.1 |
 | **XcodeGen** | **2.49.1**. נבנה מקוד מקור בסשן, כדי לאמת את `project.yml` |
 | **PowerShell** | **7.7.1**. הותקן בסשן, כדי לבדוק את סקריפטי ה-Windows |
 | Xcode / iOS SDK | **לא קיים ולא יכול להתקיים**, כי הם רצים רק על macOS |
@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 |---|---|---|
 | Git | ניהול גרסאות | חובה |
 | VS Code עם התוסף Swift | עריכת הקוד | מומלץ |
-| WSL2 עם Ubuntu ו-Swift 6.x | הרצת 53 בדיקות הליבה ב-Windows | מומלץ |
+| WSL2 עם Ubuntu ו-Swift 6.x | הרצת 55 בדיקות הליבה ב-Windows | מומלץ |
 | Node.js ו-Vercel CLI | פיתוח האתר | רק לאתר |
 | חשבון GitHub עם ריפו לפרויקט | גיבוי, CI ו-Build בענן | חובה, להמשך |
 | Apple Developer Program | TestFlight והתקנה באייפון בלי Mac | **בתשלום: 99$ לשנה. לא בוצע** |

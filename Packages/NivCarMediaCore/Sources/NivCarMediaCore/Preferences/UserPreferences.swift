@@ -25,7 +25,6 @@ public struct UserPreferences: Hashable, Sendable {
     public var openMode: OpenMode
     public var showClock: Bool
     public var showSafetyNotice: Bool
-    public var confirmBeforeParkedOnly: Bool
     public var hapticsEnabled: Bool
 
     public init(
@@ -37,7 +36,6 @@ public struct UserPreferences: Hashable, Sendable {
         openMode: OpenMode = .preferApp,
         showClock: Bool = true,
         showSafetyNotice: Bool = true,
-        confirmBeforeParkedOnly: Bool = true,
         hapticsEnabled: Bool = true
     ) {
         self.schemaVersion = schemaVersion
@@ -48,7 +46,6 @@ public struct UserPreferences: Hashable, Sendable {
         self.openMode = openMode
         self.showClock = showClock
         self.showSafetyNotice = showSafetyNotice
-        self.confirmBeforeParkedOnly = confirmBeforeParkedOnly
         self.hapticsEnabled = hapticsEnabled
     }
 
@@ -78,7 +75,7 @@ public struct UserPreferences: Hashable, Sendable {
 extension UserPreferences: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, order, favorites, hidden, filter, openMode
-        case showClock, showSafetyNotice, confirmBeforeParkedOnly, hapticsEnabled
+        case showClock, showSafetyNotice, hapticsEnabled
     }
 
     public init(from decoder: any Decoder) throws {
@@ -102,7 +99,6 @@ extension UserPreferences: Codable {
             openMode: value(OpenMode.self, .openMode, defaults.openMode),
             showClock: value(Bool.self, .showClock, defaults.showClock),
             showSafetyNotice: value(Bool.self, .showSafetyNotice, defaults.showSafetyNotice),
-            confirmBeforeParkedOnly: value(Bool.self, .confirmBeforeParkedOnly, defaults.confirmBeforeParkedOnly),
             hapticsEnabled: value(Bool.self, .hapticsEnabled, defaults.hapticsEnabled)
         )
     }
@@ -117,7 +113,6 @@ extension UserPreferences: Codable {
         try container.encode(openMode, forKey: .openMode)
         try container.encode(showClock, forKey: .showClock)
         try container.encode(showSafetyNotice, forKey: .showSafetyNotice)
-        try container.encode(confirmBeforeParkedOnly, forKey: .confirmBeforeParkedOnly)
         try container.encode(hapticsEnabled, forKey: .hapticsEnabled)
     }
 }

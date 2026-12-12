@@ -1,10 +1,15 @@
 # מה אפשר ב-Windows, מה מחייב Mac, ואיך עושים Build בענן
 
+## תמיכה במכשירים
+- יעד האפליקציה מוגדר כעת ל-iPhone ול-iPad (`TARGETED_DEVICE_FAMILY = 1,2`).
+- מסך הבית משתמש בגריד אדפטיבי ובמגבלת רוחב תוכן כדי לנצל מסכים רחבים בלי למתוח את האריחים.
+- שינוי הגדרת היעד אינו תחליף לבדיקת ממשק: יש להריץ את בדיקות ה-UI על סימולטור iPhone ועל סימולטור iPad ב-Xcode לפני הפצה.
+
 ## מה אפשר לעשות ב-Windows
 | משימה | איך |
 |---|---|
 | לערוך את כל הקוד | VS Code עם התוסף Swift (swiftlang.swift-vscode), או Cursor |
-| להריץ את 53 בדיקות הליבה | **מומלץ:** WSL2 עם Ubuntu ו-Swift ל-Linux, ואז `scripts/test-core.sh`. זו בדיוק הדרך שבה הבדיקות רצו כאן. **חלופה:** Swift ל-Windows (דורש Visual Studio Build Tools), ואז `scripts/test-core.ps1` |
+| להריץ את 55 בדיקות הליבה | **מומלץ:** WSL2 עם Ubuntu ו-Swift ל-Linux, ואז `scripts/test-core.sh`. בסביבת הבדיקה הנוכחית `swift build` עובר, אך `swift test` נתקע בקישור `libswiftObservation`; ה-workflow עודכן ל-Swift 6.4.3 על Ubuntu כדי להריץ את הבדיקות בסביבת Linux תואמת יותר. יש להמתין להרצת CI בפועל לפני שמאשרים הצלחה. **חלופה:** Swift ל-Windows (דורש Visual Studio Build Tools), ואז `scripts/test-core.ps1` |
 | לשנות שירותים, קישורים, צבעים ותיאורים | `Packages/NivCarMediaCore/Sources/NivCarMediaCore/Domain/ServiceCatalog.swift`. הבדיקות יתפסו טעויות |
 | לשנות את הגדרות הפרויקט | `project.yml` |
 | לפתח את האתר (PWA) | Node.js ו-Vercel CLI |

@@ -76,6 +76,32 @@ struct HomeStateTests {
         #expect(state.preferences.hidden.isEmpty)
         #expect(state.preferences.favorites == [.waze])
     }
+
+    @Test("Moving services preserves hidden entries and clamps accessibility moves")
+    func movingHiddenAndAccessibilityBounds() {
+        var state = HomeState(catalog: catalog, preferences: nil)
+        state.setHidden(.tiktok, true)
+        state.moveServices(fromOffsets: IndexSet(integer: 4), toOffset: 0)
+        #expect(state.preferences.order.first == .tiktok)
+        #expect(state.isHidden(.tiktok))
+        state.moveService(.tiktok, by: -100)
+        #expect(state.preferences.order.first == .tiktok)
+        state.moveService(.tiktok, by: 100)
+        #expect(state.preferences.order.last == .tiktok)
+        #expect(state.isHidden(.tiktok))
+    }
+
+    @Test("Reset layout keeps the selected filter as well as favorites")
+    func resetLayoutKeepsFilter() {
+        var state = HomeState(catalog: catalog, preferences: nil)
+        state.toggleFavorite(.waze)
+        state.toggleFavorite(.netflix)
+        state.setFilter(.favorites)
+        state.setHidden(.waze, true)
+        state.resetLayout()
+        #expect(state.preferences.filter == .favorites)
+        #expect(state.visibleServices.map(\.id) == [.waze, .netflix])
+    }
 }
 
 @Suite("Home view model")
@@ -144,7 +170,7 @@ struct HomeViewModelTests {
         let netflix = catalog.required(.netflix)
 
         await model.select(netflix)          // unknown -> confirmation
-        model.drivingState = .driving        // car starts moving
+        model.updateDrivingState(.driving) // car starts moving
         await model.confirmParked(netflix)
         #expect(model.notice?.kind == .blockedWhileDriving(.netflix))
         #expect(opener.calls.isEmpty)
@@ -155,21 +181,42 @@ struct HomeViewModelTests {
         #expect(opener.calls.isEmpty)
     }
 
-    @Test("Turning off the confirmation opens video directly when the state is unknown")
-    func confirmationCanBeDisabled() async {
-        let opener = MockOpener(succeeding: ["https://www.tiktok.com/"])
+    @Test("Detecting vehicle motion cancels a pending video confirmation")
+    func motionCancelsPendingConfirmation() async {
+        let opener = MockOpener()
         let model = makeModel(opener: opener)
-        model.confirmBeforeParkedOnly = false
-        await model.select(catalog.required(.tiktok))
+        let youtube = catalog.required(.youtube)
+
+        await model.select(youtube)
+        #expect(model.pendingParkedConfirmation == youtube)
+        model.updateDrivingState(.driving)
+
         #expect(model.pendingParkedConfirmation == nil)
-        #expect(opener.calls.count == 1)
+        #expect(model.notice?.kind == .blockedWhileDriving(.youtube))
+        await model.confirmParked(youtube)
+        #expect(opener.calls.isEmpty)
     }
 
-    @Test("When everything fails the user gets a clear message")
+    @Test("The legacy confirmation preference cannot disable the parked confirmation")
+    func confirmationCannotBeDisabled() async throws {
+        let opener = MockOpener(succeeding: ["https://www.tiktok.com/"])
+        let legacyPreferences = try JSONDecoder().decode(
+            UserPreferences.self,
+            from: Data("{\"confirmBeforeParkedOnly\":false}".utf8)
+        )
+        let model = makeModel(store: InMemoryPreferencesStore(stored: legacyPreferences), opener: opener)
+        await model.select(catalog.required(.tiktok))
+        #expect(model.pendingParkedConfirmation?.id == .tiktok)
+        #expect(opener.calls.isEmpty)
+    }
+
+    @Test("When every launch attempt fails the user gets a clear message")
     func failureNotice() async {
         let model = makeModel()
-        model.confirmBeforeParkedOnly = false
-        await model.select(catalog.required(.netflix)) // app missing, App Store fails too
+        let netflix = catalog.required(.netflix)
+        await model.select(netflix)
+        #expect(model.pendingParkedConfirmation == netflix)
+        await model.confirmParked(netflix)
         #expect(model.notice?.kind == .openFailed(.netflix))
         #expect(model.isShowingNotice)
         model.isShowingNotice = false

@@ -12,7 +12,7 @@ struct HomeHeaderView: View {
                         .font(.subheadline.weight(.bold))
                         .tracking(1.6)
                         .foregroundStyle(Theme.textPrimary)
-                    Text(verbatim: "YOUR DRIVE. YOUR MEDIA.")
+                    Text(verbatim: "הדרך שלך. המדיה שלך.")
                         .font(.caption2)
                         .tracking(2)
                         .foregroundStyle(Theme.textMuted)

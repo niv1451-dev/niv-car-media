@@ -19,10 +19,13 @@
 - **מצב "ב-Safari":** האתר נפתח ב-Safari.
 
 ## ב. בטיחות
-- [ ] הקשה על YouTube, TikTok, Netflix או ערוץ 13 מציגה "השירות מיועד לשימוש כשהרכב חונה".
+- [ ] הקשה על YouTube, TikTok, Netflix או ערוץ 13 במצב רכב לא ידוע מציגה בקשת אישור מפורשת שהרכב חונה.
 - [ ] "ביטול" לא פותח כלום.
-- [ ] Waze ו-Google Maps נפתחות בלי שאלה.
-- [ ] כיבוי "בקש אישור לפני פתיחת וידאו" בהגדרות מבטל את השאלה.
+- [ ] טקסט האישור מציין במפורש שהמשתמש מאשר שהרכב חונה, וממליץ לבטל אם הרכב אינו חונה בבטחה.
+- [ ] אם מצב הנהיגה מסומן `driving`, פתיחת כל שירות וידאו נחסמת גם לאחר הצגת בקשת אישור.
+- [ ] Waze ו-Google Maps נפתחות בלי שאלת חניה.
+- [ ] אין מתג שמבטל את אישור החניה; גם אם קיימת העדפה ישנה שמורה, היא אינה עוקפת את מדיניות הבטיחות.
+- [ ] לא מסיקים שהרכב חונה רק מפני שהטלפון אינו מזהה תנועה. במצב לא ידוע נדרשת בקשת אישור.
 
 ## ג. התאמה אישית ושמירה
 - [ ] סימון מועדף (☆) ומעבר ל"מועדפים ★" מציגים רק את המועדפים.
@@ -43,3 +46,23 @@
   2. הקש על AirPlay.
   3. בדוק אם מסך הרכב מופיע. תעד את התוצאה ב-[CARPLAY.md](CARPLAY.md), סעיף 5.
 - [ ] NIV CAR MEDIA **לא** מופיעה ב-CarPlay. זה צפוי ונכון.
+
+
+## Core Motion safety checks (0.1.4)
+
+- On first launch, verify the iOS Motion & Fitness permission prompt is understandable.
+- With permission allowed and automotive activity detected, verify video launch is blocked and any pending parked-confirmation dialog is dismissed.
+- With permission denied/unavailable, verify state remains unknown and video still requires explicit parked confirmation.
+- When the phone is stationary, verify the app does not automatically mark the vehicle parked.
+- Background and foreground the app; verify state resets to unknown and monitoring resumes only while active.
+- Test on a mounted iPhone in the actual Seat Ateca and on foot; do not treat simulator results as vehicle validation.
+
+
+## Settings motion-status checks (0.1.5–0.1.10)
+
+- Open Settings while the app is active and verify that the motion-status row is visible and accessible.
+- When the monitor reports `.unknown`, the Hebrew label must say that parking confirmation is still required; it must not say that the vehicle is parked.
+- When automotive motion is positively classified, the label must say driving was detected and video is blocked.
+- Background the app and return to it. The state should reset to unknown until a fresh activity update arrives.
+- Verify that video still asks for explicit parked confirmation in unknown state, and that a driving state blocks the launch even if a confirmation dialog was already open.
+- These checks require a real iPhone and must not be marked complete based only on simulator or Linux tests.
