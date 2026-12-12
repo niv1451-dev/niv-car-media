@@ -202,6 +202,14 @@ private struct NoirNavButton: View {
                     .frame(width: large ? 52 : 42, height: large ? 52 : 42)
                     .background(RadialGradient(colors: [Color(hex: "#23272F"), Color(hex: "#121419")], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 30), in: .circle)
                     .overlay { Circle().strokeBorder(ring.opacity(0.85), lineWidth: 1.5).padding(-3) }
+                    // The star rides on the ring's outer corner, not in the row:
+                    // in the row it left "Google Maps" about 60 pt and cut it to
+                    // "Google..." (0.2.0 tour, shot 16).
+                    .overlay(alignment: .topLeading) {
+                        if context.isFavorite(service) {
+                            NavFavoriteBadge(style: style, background: Color(hex: "#0E1015"))
+                        }
+                    }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: service.displayName)
                         .font(large ? .title3.weight(.semibold) : .callout.weight(.semibold))
@@ -216,9 +224,6 @@ private struct NoirNavButton: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if context.isFavorite(service) {
-                    FavoriteMark(style: style, size: 11)
-                }
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: large ? 84 : 76)

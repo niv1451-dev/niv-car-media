@@ -196,6 +196,12 @@ private struct GTNavigationCapsule: View {
                 } label: {
                     HStack(spacing: 12) {
                         GTChrome(service: service, size: large ? 50 : 42)
+                            // On the chrome ring, not in the row, so the name keeps its width.
+                            .overlay(alignment: .topLeading) {
+                                if context.isFavorite(service) {
+                                    NavFavoriteBadge(style: style, background: Color(hex: "#161A24"))
+                                }
+                            }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(verbatim: large ? shortName(service) : service.displayName)
                                 .font(large ? Font.title3.weight(.semibold) : Font.callout.weight(.semibold))
@@ -210,9 +216,6 @@ private struct GTNavigationCapsule: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        if context.isFavorite(service) {
-                            FavoriteMark(style: style, size: 10)
-                        }
                     }
                     .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: height)

@@ -26,6 +26,18 @@ final class NivCarMediaUITests: XCTestCase {
         (inner.exists ? inner : element).tap()
     }
 
+    /// Waits until a switch shows `value`. A busy CI simulator can redraw a
+    /// switch late: in run 31 one still read "1" 0.4 s after the tap and
+    /// showed "0" on the retry.
+    @MainActor
+    private func assertSwitch(_ element: XCUIElement, shows value: String, timeout: TimeInterval = 5,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(result, .completed, "\(element.identifier) shows \(String(describing: element.value)), expected \(value)",
+                       file: file, line: line)
+    }
+
     /// Scrolls a settings form until the element exists and can be tapped.
     @MainActor
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
@@ -135,13 +147,13 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(showClock.waitForExistence(timeout: 3))
         XCTAssertEqual(showClock.value as? String, "1")
         toggle(showClock)
-        XCTAssertEqual(showClock.value as? String, "0")
+        assertSwitch(showClock, shows: "0")
 
         app.buttons["settings.done"].tap()
         XCTAssertFalse(app.descendants(matching: .any)["home.clock"].exists)
         app.buttons["home.settings"].tap()
         XCTAssertTrue(app.switches["settings.showClock"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.switches["settings.showClock"].value as? String, "0")
+        assertSwitch(app.switches["settings.showClock"], shows: "0")
     }
 
     @MainActor
@@ -288,7 +300,7 @@ final class NivCarMediaUITests: XCTestCase {
         scrollTo(asks, in: app)
         XCTAssertEqual(asks.value as? String, "1")
         toggle(asks)
-        XCTAssertEqual(asks.value as? String, "0")
+        assertSwitch(asks, shows: "0")
         app.buttons["settings.done"].tap()
 
         app.buttons["tile.youtube"].tap()

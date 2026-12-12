@@ -91,6 +91,20 @@ final class ScreenshotTour: XCTestCase {
     /// The four designs, in the order of the design picker.
     private let designs = ["noir", "grandTouring", "corsa", "pure"]
 
+    /// Picks a design in Settings > Design and returns to the home screen.
+    @MainActor
+    private func switchDesign(_ app: XCUIApplication, to design: String) {
+        app.buttons["home.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 5))
+        app.buttons["settings.theme"].tap()
+        XCTAssertTrue(app.buttons["theme.\(design)"].waitForExistence(timeout: 5))
+        app.buttons["theme.\(design)"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
+        app.buttons["settings.done"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(design)"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testTour() throws {
         let path = ProcessInfo.processInfo.environment["NIV_SCREENSHOT_DIR"] ?? ""
@@ -155,6 +169,14 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["home.filter.favorites"].tap()
         XCTAssertTrue(app.buttons["tile.maps"].waitForExistence(timeout: 5))
         try snap("16-favorites", to: dir)
+
+        // The same favorites in Grand Touring (its navigation star sits on the
+        // icon ring too), then back to design 1 for the next shots.
+        switchDesign(app, to: "grandTouring")
+        app.buttons["home.filter.favorites"].tap() // sets the filter; tapping again keeps it
+        XCTAssertTrue(app.buttons["tile.maps"].waitForExistence(timeout: 5))
+        try snap("16b-grandTouring-favorites", to: dir)
+        switchDesign(app, to: "noir")
         app.buttons["home.filter.all"].tap()
 
         // Video while the parked state is unknown: confirm that the car is parked.

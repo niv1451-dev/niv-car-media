@@ -212,3 +212,17 @@ struct FavoriteMark: View {
             .accessibilityHidden(true)
     }
 }
+
+/// The favorite star as a small round badge on the corner of a navigation
+/// icon, for buttons whose text row has no room for it.
+struct NavFavoriteBadge: View {
+    let style: ThemeStyle
+    let background: Color
+
+    var body: some View {
+        FavoriteMark(style: style, size: 9)
+            .frame(width: 17, height: 17)
+            .background(background, in: .circle)
+            .overlay { Circle().strokeBorder(style.favorite.opacity(0.35), lineWidth: 1) }
+    }
+}
