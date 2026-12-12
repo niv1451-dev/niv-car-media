@@ -377,7 +377,9 @@ struct ThemeSafetyTests {
         let first = HomeViewModel(catalog: catalog, store: store, opener: MockOpener(), browser: MockBrowser())
         #expect(first.theme == .noir)
         first.theme = theme
-        #expect(store.stored?.theme == theme)
+        // Choosing design 1 on a fresh install changes nothing, so nothing is saved.
+        #expect((store.stored?.theme ?? AppTheme.default) == theme)
+        #expect(store.saveCount == (theme == .noir ? 0 : 1))
         let second = HomeViewModel(catalog: catalog, store: store, opener: MockOpener(), browser: MockBrowser())
         #expect(second.theme == theme)
     }
