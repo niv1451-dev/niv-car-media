@@ -1,0 +1,52 @@
+name: Screenshots
+
+# Manual only. Runs the app on an iOS simulator, saves real screenshots of the
+# main screens and a screen recording, and uploads them with the simulator build
+# of the app. Changes nothing in the app. The tour is AppUITests/ScreenshotTour.swift.
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Simulator device name"
+        required: false
+        default: "iPhone 17"
+      ios:
+        description: "iOS version of the simulator"
+        required: false
+        default: "27.2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Screenshots and screen recording
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIMULATOR_NAME: ${{ inputs.device }}
+      SIMULATOR_OS: ${{ inputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: xcodebuild -version
+      - run: bash scripts/ci-screenshots.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Screenshots
+          path: build/screenshots/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ScreenshotTour-xcresult
+          path: build/ScreenshotTour.xcresult
