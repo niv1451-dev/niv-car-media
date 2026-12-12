@@ -81,6 +81,7 @@ open NivCarMedia.xcodeproj
 | [docs/DEVICE_TEST_PLAN.md](docs/DEVICE_TEST_PLAN.md) | בדיקות ידניות על האייפון וברכב |
 | [docs/WEB_APP_REVIEW.md](docs/WEB_APP_REVIEW.md) | ממצאים באתר הקיים |
 | [CHANGELOG.md](CHANGELOG.md) | יומן שינויים |
+| [CLAUDE.md](CLAUDE.md) | הקשר והנחיות ל-Claude Code, ורשימת המשימות הפתוחות |
 
 ## סימני מסחר
 - YouTube, Waze, Google Maps, TikTok, Netflix וערוץ 13 הם סימני מסחר של בעליהם.
