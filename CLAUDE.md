@@ -99,12 +99,17 @@
    - **השלב הבא:** התיקונים ב-`docs/WEB_APP_REVIEW.md`, והחלטה איך לפרוס את `web/` ל-Vercel.
    - לחפש במחשב ובכונן החיצוני תיקייה של האתר (PWA עם `data-id` כמו `youtube`, `waze`, `maps`).
    - ממצאים ידועים באתר: `docs/WEB_APP_REVIEW.md`.
-5. **החלטות של הבעלים: ההשוואה מוכנה (12.12.2026). שלב 1 בוצע, ושלב 2 ממתין להחלטה.**
-   - **ההשוואה:** `docs/APPLE_AND_CLOUD_MAC.md`, עם מחירים ומקורות. לא נרכש ולא נרשם שום דבר.
+5. **החלטות של הבעלים: ההשוואה מוכנה (12.12.2026). הבעלים נרשם ל-Apple Developer Program, והאישור ממתין.**
+   - **ההשוואה:** `docs/APPLE_AND_CLOUD_MAC.md`, עם מחירים ומקורות. Claude לא רכש ולא נרשם לשום דבר.
    - **ההמלצה בה:**
      1. להפעיל ידנית את ה-job של macOS. זה חינם, כי הריפו ציבורי. **בוצע באישור הבעלים, ועבר** (ריצה 5, ראה "מצב האימות").
-     2. אם הוא עובר: Apple Developer Program (99$ לשנה). **ממתין להחלטה.**
-     3. העלאה ל-TestFlight דרך Codemagic או GitHub Actions.
+     2. אם הוא עובר: Apple Developer Program (99$ לשנה). **הבעלים נרשם בעצמו (12.12.2026).**
+     3. העלאה ל-TestFlight: **נבחר GitHub Actions.**
+   - **מוכן לפני אישור החשבון (12.12.2026):**
+     - `App/Resources/PrivacyInfo.xcprivacy`. אומת שהוא נכנס לאפליקציה בריצה 13.
+     - ה-workflow `.github/workflows/testflight.yml`, שמופעל ידנית בלבד ועוד לא הורץ.
+     - המדריך `docs/TESTFLIGHT.md`: Bundle ID, יצירת האפליקציה, מפתח API, ארבעה סודות ב-GitHub, הרצה והתקנה.
+   - **אחרי אישור החשבון:** הבעלים מבצע את צעדים 1–5 במדריך בעצמו, ואז מריצים את ה-workflow. המפתח אף פעם לא עובר דרך הצ'אט.
    - Apple Developer Program (בתשלום).
    - בחירת Mac בענן ל-Build ו-TestFlight. ראה `docs/PLATFORMS.md`.
 6. **אחרי TestFlight:** בדיקות על האייפון וברכב לפי `docs/DEVICE_TEST_PLAN.md`, כולל כיול השהיית הנסיעה (`DrivingSignalFilter.defaultHoldDuration`).
