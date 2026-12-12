@@ -25,6 +25,9 @@ public struct NoFeedback: FeedbackPlaying {
 public struct UserNotice: Identifiable, Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case blockedWhileDriving(ServiceID)
+        /// A declared passenger tapped video while driving. Still blocked:
+        /// see `SafetyPolicy.passengerVideoWhileDrivingEnabled`.
+        case passengerViewingUnavailable(ServiceID)
         case openFailed(ServiceID)
         case saveFailed
     }
@@ -33,6 +36,25 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
     public let kind: Kind
     public let title: String
     public let message: String
+
+    /// The service a driving block is about, or `nil` for other notices.
+    /// The UI shows these as the driving-safety screen instead of an alert.
+    public var blockedService: ServiceID? {
+        switch kind {
+        case let .blockedWhileDriving(id), let .passengerViewingUnavailable(id): id
+        case .openFailed, .saveFailed: nil
+        }
+    }
+
+    static func passengerViewingUnavailable(_ service: MediaService) -> UserNotice {
+        UserNotice(
+            kind: .passengerViewingUnavailable(service.id),
+            title: "צפייה לנוסעים עדיין לא זמינה",
+            message: "סימנת שאתה נוסע. בשלב הזה וידאו חסום בזמן נסיעה גם לנוסעים, "
+                + "עד להשלמת בדיקה משפטית. \(service.displayName) ייפתח כשהרכב יחנה. "
+                + "לניווט אפשר להשתמש ב-Waze או ב-Google Maps."
+        )
+    }
 
     static func blockedWhileDriving(_ service: MediaService) -> UserNotice {
         UserNotice(
@@ -69,9 +91,17 @@ public final class HomeViewModel {
     public private(set) var state: HomeState
     /// Set while asking the user to confirm the vehicle is parked.
     public var pendingParkedConfirmation: MediaService?
+    /// Set while asking "are you the driver?" (video tapped while driving).
+    public var pendingDriverQuestion: MediaService?
+    /// Set while someone who answered "no" confirms they are a passenger.
+    public var pendingPassengerConfirmation: MediaService?
     public var notice: UserNotice?
     public private(set) var isLaunching = false
     public private(set) var drivingState: DrivingState = .unknown
+    /// What the user said during the current drive. Memory only: never saved,
+    /// cleared when the drive ends, when the question is turned off, and on
+    /// every launch. Not proof of who holds the phone.
+    public private(set) var occupant: OccupantDeclaration = .unanswered
 
     private let store: any PreferencesStore
     private let executor: LaunchExecutor
@@ -134,9 +164,40 @@ public final class HomeViewModel {
         set { mutate { $0.updateSettings { $0.hapticsEnabled = newValue } } }
     }
 
+    /// The home-screen design. Changing it never changes what may open.
+    public var theme: AppTheme {
+        get { state.preferences.theme }
+        set { mutate { $0.updateSettings { $0.theme = newValue } } }
+    }
+
+    /// Whether video tapped while driving first asks "are you the driver?".
+    /// Turning it off ends passenger mode at once: everyone is the driver.
+    public var asksIfDriver: Bool {
+        get { state.preferences.asksIfDriver }
+        set {
+            mutate { $0.updateSettings { $0.asksIfDriver = newValue } }
+            if !newValue { clearOccupant() }
+        }
+    }
+
+    /// True while the user has declared themselves a passenger during this drive.
+    public var isPassengerMode: Bool {
+        drivingState == .driving && occupant == .passenger
+    }
+
     public var isConfirmingParked: Bool {
         get { pendingParkedConfirmation != nil }
         set { if !newValue { pendingParkedConfirmation = nil } }
+    }
+
+    public var isAskingIfDriver: Bool {
+        get { pendingDriverQuestion != nil }
+        set { if !newValue { pendingDriverQuestion = nil } }
+    }
+
+    public var isConfirmingPassenger: Bool {
+        get { pendingPassengerConfirmation != nil }
+        set { if !newValue { pendingPassengerConfirmation = nil } }
     }
 
     public var isShowingNotice: Bool {
@@ -162,9 +223,14 @@ public final class HomeViewModel {
     /// Receives a conservative motion classification from the platform layer.
     /// Unknown never means parked. If motion is detected while a confirmation
     /// dialog is open, the pending video launch is cancelled immediately.
+    /// When the drive ends, the driver/passenger answer is forgotten, so the
+    /// next drive asks again.
     public func updateDrivingState(_ newState: DrivingState) {
         guard drivingState != newState else { return }
         drivingState = newState
+        if newState != .driving {
+            clearOccupant()
+        }
         if newState == .driving, let pending = pendingParkedConfirmation {
             pendingParkedConfirmation = nil
             notice = .blockedWhileDriving(pending)
@@ -176,18 +242,76 @@ public final class HomeViewModel {
     /// Entry point for a tile tap.
     public func select(_ service: MediaService) async {
         if state.preferences.hapticsEnabled { feedback.playTap() }
+        await decide(service)
+    }
 
+    /// Applies the one shared safety decision. Every path that could open a
+    /// service goes through here or through `confirmParked`.
+    private func decide(_ service: MediaService) async {
         switch SafetyPolicy.decision(
             for: service,
-            drivingState: drivingState
+            drivingState: drivingState,
+            occupant: occupant,
+            asksIfDriver: state.preferences.asksIfDriver
         ) {
         case .proceed:
             await open(service)
         case .confirmParked:
             pendingParkedConfirmation = service
+        case .askIfDriver:
+            pendingDriverQuestion = service
         case .blockedWhileDriving:
-            notice = .blockedWhileDriving(service)
+            notice = occupant == .passenger
+                ? .passengerViewingUnavailable(service)
+                : .blockedWhileDriving(service)
         }
+    }
+
+    /// The answer to "are you the driver?". "Yes" blocks video for the rest of
+    /// this drive without asking again; "no" asks for an explicit confirmation.
+    public func answerDriverQuestion(_ service: MediaService, isDriver: Bool) async {
+        pendingDriverQuestion = nil
+        // The drive ended while the question was open: decide again from scratch.
+        guard drivingState == .driving, state.preferences.asksIfDriver else {
+            await decide(service)
+            return
+        }
+        if isDriver {
+            occupant = .driver
+            await decide(service)
+        } else {
+            pendingPassengerConfirmation = service
+        }
+    }
+
+    /// "I am not driving and the screen is not visible to the driver."
+    /// Records passenger mode for this drive only. Video still stays blocked
+    /// while `SafetyPolicy.passengerVideoWhileDrivingEnabled` is off.
+    public func confirmPassenger(_ service: MediaService) async {
+        pendingPassengerConfirmation = nil
+        guard drivingState == .driving, state.preferences.asksIfDriver else {
+            await decide(service)
+            return
+        }
+        occupant = .passenger
+        await decide(service)
+    }
+
+    public func cancelDriverQuestion() {
+        pendingDriverQuestion = nil
+        pendingPassengerConfirmation = nil
+    }
+
+    /// "I am the driver": ends passenger mode immediately.
+    public func declareDriver() {
+        guard drivingState == .driving else { return }
+        occupant = .driver
+    }
+
+    private func clearOccupant() {
+        occupant = .unanswered
+        pendingDriverQuestion = nil
+        pendingPassengerConfirmation = nil
     }
 
     /// Called when the user confirms the vehicle is parked.
@@ -256,6 +380,7 @@ public final class HomeViewModel {
     public func resetAllSettings() {
         store.reset()
         state = HomeState(catalog: state.catalog, preferences: nil)
+        clearOccupant()
         persist()
     }
 

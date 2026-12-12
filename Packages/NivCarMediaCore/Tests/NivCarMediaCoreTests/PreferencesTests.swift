@@ -140,9 +140,93 @@ struct PreferencesCompatibilityTests {
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(object.keys) == [
             "schemaVersion", "order", "favorites", "hidden", "filter", "openMode",
-            "showClock", "showSafetyNotice", "hapticsEnabled",
+            "showClock", "showSafetyNotice", "hapticsEnabled", "theme", "asksIfDriver",
         ])
         #expect(object["favorites"] as? [String] == ["maps"])
+        #expect(object["theme"] as? String == "noir")
+    }
+}
+
+@Suite("Design choice (theme)")
+struct ThemePreferenceTests {
+    let catalog = ServiceCatalog.standard
+
+    private func decode(_ json: String) throws -> UserPreferences {
+        try JSONDecoder().decode(UserPreferences.self, from: Data(json.utf8))
+    }
+
+    @Test("A first install opens in design 1 (Noir) with the driver question on")
+    func firstInstall() {
+        let prefs = UserPreferences.defaults(for: catalog)
+        #expect(prefs.theme == .noir)
+        #expect(AppTheme.default == .noir)
+        #expect(prefs.asksIfDriver)
+    }
+
+    @Test("The stored names of the four designs never change (saved choices must keep loading)")
+    func stableRawValues() {
+        #expect(AppTheme.allCases.map(\.rawValue) == ["noir", "grandTouring", "corsa", "pure"])
+    }
+
+    @Test("Every design is saved and loaded", arguments: AppTheme.allCases)
+    func roundTrip(theme: AppTheme) throws {
+        let original = UserPreferences(order: catalog.ids, favorites: [.waze], theme: theme)
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(UserPreferences.self, from: data)
+        #expect(decoded.theme == theme)
+        #expect(decoded == original)
+    }
+
+    @Test("A missing, unknown, numeric, null or malformed design loads design 1", arguments: [
+        #"{}"#, #"{"theme":"neon"}"#, #"{"theme":"NOIR"}"#, #"{"theme":3}"#,
+        #"{"theme":null}"#, #"{"theme":["corsa"]}"#, #"{"theme":{"name":"pure"}}"#, #"{"theme":""}"#,
+    ])
+    func invalidThemeFallsBack(json: String) throws {
+        #expect(try decode(json).theme == .noir)
+    }
+
+    @Test("A bad design value does not disturb the user's other settings")
+    func badThemeKeepsOthers() throws {
+        let prefs = try decode(#"{"theme":42,"favorites":["waze"],"showClock":false,"openMode":"systemBrowser"}"#)
+        #expect(prefs.theme == .noir)
+        #expect(prefs.favorites == [.waze])
+        #expect(prefs.showClock == false)
+        #expect(prefs.openMode == .systemBrowser)
+    }
+
+    @Test("The driver-question setting falls back to on when missing or malformed", arguments: [
+        (#"{}"#, true), (#"{"asksIfDriver":false}"#, false), (#"{"asksIfDriver":true}"#, true),
+        (#"{"asksIfDriver":"no"}"#, true), (#"{"asksIfDriver":0}"#, true), (#"{"asksIfDriver":null}"#, true),
+    ])
+    func asksIfDriverDecoding(json: String, expected: Bool) throws {
+        #expect(try decode(json).asksIfDriver == expected)
+    }
+
+    @Test("A preferences file from version 0.1.13 (before designs) updates without losing anything")
+    func updateFrom0113() throws {
+        let prefs = try decode(#"""
+        {"favorites":["netflix","waze"],"filter":"favorites","hapticsEnabled":false,"hidden":["tiktok"],
+         "openMode":"inAppBrowser","order":["netflix","waze","youtube","maps","tiktok","channel13"],
+         "schemaVersion":1,"showClock":false,"showSafetyNotice":false}
+        """#).reconciled(with: catalog)
+        #expect(prefs.order == [.netflix, .waze, .youtube, .googleMaps, .tiktok, .channel13])
+        #expect(prefs.favorites == [.netflix, .waze])
+        #expect(prefs.hidden == [.tiktok])
+        #expect(prefs.filter == .favorites)
+        #expect(prefs.openMode == .inAppBrowser)
+        #expect(!prefs.showClock && !prefs.showSafetyNotice && !prefs.hapticsEnabled)
+        #expect(prefs.theme == .noir)
+        #expect(prefs.asksIfDriver)
+    }
+
+    @Test("A design chosen by the user survives a relaunch through UserDefaults", arguments: AppTheme.allCases)
+    func survivesRelaunch(theme: AppTheme) throws {
+        let suite = "niv.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        try UserDefaultsPreferencesStore(defaults: defaults).save(UserPreferences(order: catalog.ids, theme: theme))
+        let relaunched = UserDefaultsPreferencesStore(defaults: defaults)
+        #expect(relaunched.load()?.theme == theme)
+        defaults.removePersistentDomain(forName: suite)
     }
 }
 

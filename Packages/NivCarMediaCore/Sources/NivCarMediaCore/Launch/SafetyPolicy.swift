@@ -8,25 +8,85 @@ public enum DrivingState: String, Hashable, Sendable {
     case driving
 }
 
+/// What the user said about who is using the phone during the current drive.
+///
+/// A statement, never proof: iOS cannot tell a driver from a passenger, and
+/// the app cannot know whether the screen is visible from the driver's seat.
+/// It is kept in memory only, for one drive, and never saved.
+public enum OccupantDeclaration: String, Hashable, Sendable {
+    /// Not asked yet during this drive.
+    case unanswered
+    case driver
+    case passenger
+}
+
 /// The decision taken before opening a service.
 /// Video is never opened from an unknown motion state without explicit confirmation.
 public enum LaunchDecision: Hashable, Sendable {
     case proceed
     /// Ask the user to confirm the vehicle is parked.
     case confirmParked
+    /// Ask "are you the driver?" first. Only while driving, only for video,
+    /// only when the question is enabled and not answered during this drive.
+    case askIfDriver
     /// Never open video while driving. This cannot be turned off in settings.
     case blockedWhileDriving
 }
 
 public enum SafetyPolicy {
+    /// Whether a declared passenger may open video while the vehicle is moving.
+    ///
+    /// Off. The owner decided on 2026-12-12 that video stays blocked while
+    /// driving, for a declared passenger too, until a legal review based on
+    /// official sources has been presented to them and approved. Turning it on
+    /// is the owner's product decision, not a code fix. A core test and
+    /// scripts/verify-project.ps1 both fail if it is changed.
+    public static let passengerVideoWhileDrivingEnabled = false
+
+    /// The decision with the driver question off: identical to version 0.1.x.
     public static func decision(
         for service: MediaService,
         drivingState: DrivingState
     ) -> LaunchDecision {
+        decision(for: service, drivingState: drivingState, occupant: .unanswered, asksIfDriver: false)
+    }
+
+    /// The decision the app uses. The passenger branch always reads the
+    /// shipped constant above; nothing in the app can pass another value.
+    public static func decision(
+        for service: MediaService,
+        drivingState: DrivingState,
+        occupant: OccupantDeclaration,
+        asksIfDriver: Bool
+    ) -> LaunchDecision {
+        decision(
+            for: service, drivingState: drivingState, occupant: occupant,
+            asksIfDriver: asksIfDriver, passengerVideoEnabled: passengerVideoWhileDrivingEnabled
+        )
+    }
+
+    /// Internal so the tests can check the passenger branch both ways.
+    static func decision(
+        for service: MediaService,
+        drivingState: DrivingState,
+        occupant: OccupantDeclaration,
+        asksIfDriver: Bool,
+        passengerVideoEnabled: Bool
+    ) -> LaunchDecision {
         guard service.drivingUsage == .parkedOnly else { return .proceed }
         switch drivingState {
         case .driving:
-            return .blockedWhileDriving
+            // With the question off the user is always treated as the driver,
+            // whatever was answered before.
+            guard asksIfDriver else { return .blockedWhileDriving }
+            switch occupant {
+            case .unanswered:
+                return .askIfDriver
+            case .driver:
+                return .blockedWhileDriving
+            case .passenger:
+                return passengerVideoEnabled ? .proceed : .blockedWhileDriving
+            }
         case .parked:
             return .proceed
         case .unknown:

@@ -26,6 +26,11 @@ public struct UserPreferences: Hashable, Sendable {
     public var showClock: Bool
     public var showSafetyNotice: Bool
     public var hapticsEnabled: Bool
+    /// The home-screen design. Missing or unknown values load as design 1.
+    public var theme: AppTheme
+    /// Whether to ask "are you the driver?" when video is tapped while driving.
+    /// Only the question is stored; the answer never is.
+    public var asksIfDriver: Bool
 
     public init(
         schemaVersion: Int = UserPreferences.currentSchemaVersion,
@@ -36,7 +41,9 @@ public struct UserPreferences: Hashable, Sendable {
         openMode: OpenMode = .preferApp,
         showClock: Bool = true,
         showSafetyNotice: Bool = true,
-        hapticsEnabled: Bool = true
+        hapticsEnabled: Bool = true,
+        theme: AppTheme = .default,
+        asksIfDriver: Bool = true
     ) {
         self.schemaVersion = schemaVersion
         self.order = order
@@ -47,6 +54,8 @@ public struct UserPreferences: Hashable, Sendable {
         self.showClock = showClock
         self.showSafetyNotice = showSafetyNotice
         self.hapticsEnabled = hapticsEnabled
+        self.theme = theme
+        self.asksIfDriver = asksIfDriver
     }
 
     public static func defaults(for catalog: ServiceCatalog) -> UserPreferences {
@@ -76,6 +85,7 @@ extension UserPreferences: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, order, favorites, hidden, filter, openMode
         case showClock, showSafetyNotice, hapticsEnabled
+        case theme, asksIfDriver
     }
 
     public init(from decoder: any Decoder) throws {
@@ -101,7 +111,9 @@ extension UserPreferences: Codable {
             openMode: value(OpenMode.self, .openMode, defaults.openMode),
             showClock: value(Bool.self, .showClock, defaults.showClock),
             showSafetyNotice: value(Bool.self, .showSafetyNotice, defaults.showSafetyNotice),
-            hapticsEnabled: value(Bool.self, .hapticsEnabled, defaults.hapticsEnabled)
+            hapticsEnabled: value(Bool.self, .hapticsEnabled, defaults.hapticsEnabled),
+            theme: value(AppTheme.self, .theme, defaults.theme),
+            asksIfDriver: value(Bool.self, .asksIfDriver, defaults.asksIfDriver)
         )
     }
 
@@ -126,5 +138,7 @@ extension UserPreferences: Codable {
         try container.encode(showClock, forKey: .showClock)
         try container.encode(showSafetyNotice, forKey: .showSafetyNotice)
         try container.encode(hapticsEnabled, forKey: .hapticsEnabled)
+        try container.encode(theme, forKey: .theme)
+        try container.encode(asksIfDriver, forKey: .asksIfDriver)
     }
 }

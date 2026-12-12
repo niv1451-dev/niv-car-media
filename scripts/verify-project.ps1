@@ -369,6 +369,20 @@ if ($crlfScripts.Count -eq 0) {
     }
 }
 
+# Safety rules that live in code. Passenger viewing while driving stays off until
+# the owner approves it after a legal review (decision of 2026-12-12).
+$policyPath = Get-ProjectPath 'Packages/NivCarMediaCore/Sources/NivCarMediaCore/Launch/SafetyPolicy.swift'
+if (Test-Path $policyPath -PathType Leaf) {
+    $policy = Read-Utf8 $policyPath
+    if ($policy -match '(?m)^\s*public static let passengerVideoWhileDrivingEnabled = false\s*$') {
+        Add-Result PASS 'Video stays blocked while driving for declared passengers too (passengerVideoWhileDrivingEnabled = false)'
+    } else {
+        Add-Result FAIL 'SafetyPolicy.passengerVideoWhileDrivingEnabled is not "false"' 'Passenger viewing while driving needs the owner''s approval after a legal review. Restore the line: public static let passengerVideoWhileDrivingEnabled = false'
+    }
+} else {
+    Add-Result FAIL 'SafetyPolicy.swift is missing'
+}
+
 # Secrets and signing material must never be in the project.
 $skipFolders = '[\\/](\.git|\.build|\.swiftpm|DerivedData|build|node_modules|[^\\/]+\.xcodeproj)[\\/]'
 $allFiles = @(Get-ChildItem $repo -Recurse -File -Force | Where-Object { $_.FullName -notmatch $skipFolders })

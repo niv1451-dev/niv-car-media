@@ -139,8 +139,11 @@ struct HomeStateTests {
 struct HomeViewModelTests {
     let catalog = ServiceCatalog.standard
 
+    /// These tests describe the 0.1.x behaviour, which is exactly what the app
+    /// does with the "are you the driver?" question turned off. The question
+    /// (on by default since 0.2.0) has its own suite in PassengerModeTests.
     private func makeModel(
-        store: InMemoryPreferencesStore = InMemoryPreferencesStore(),
+        store: InMemoryPreferencesStore = InMemoryPreferencesStore(stored: UserPreferences(asksIfDriver: false)),
         opener: any URLOpening = MockOpener(),
         browser: MockBrowser = MockBrowser(),
         feedback: MockFeedback = MockFeedback(),
