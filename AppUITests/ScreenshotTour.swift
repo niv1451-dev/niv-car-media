@@ -88,6 +88,9 @@ final class ScreenshotTour: XCTestCase {
         return colors.count > 6
     }
 
+    /// The four designs, in the order of the design picker.
+    private let designs = ["noir", "grandTouring", "corsa", "pure"]
+
     @MainActor
     func testTour() throws {
         let path = ProcessInfo.processInfo.environment["NIV_SCREENSHOT_DIR"] ?? ""
@@ -95,62 +98,103 @@ final class ScreenshotTour: XCTestCase {
         let dir = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
+        // Every design, parked state unknown and while driving (a simulated drive).
         // Test mode: clean settings, no app switching, no motion sensor.
-        var app = launch(["-uiTesting"])
-        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 15))
-        try snap("01-home", to: dir)
+        var app: XCUIApplication
+        var number = 1
+        for design in designs {
+            app = launch(["-uiTesting", "-uiTestingTheme", design])
+            XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(design)"].waitForExistence(timeout: 15))
+            try snap(String(format: "%02d-%@-home", number, design), to: dir)
+            app = launch(["-uiTesting", "-uiTestingDriving", "-uiTestingTheme", design])
+            XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(design)"].waitForExistence(timeout: 15))
+            try snap(String(format: "%02d-%@-driving", number + 1, design), to: dir)
+            number += 2
+        }
 
-        // All six services with their icons, the safety notice and the version line.
+        // Design 1, the default: the rest of the home screen, settings and the picker.
+        app = launch(["-uiTesting"])
+        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 15))
         app.swipeUp()
         XCTAssertTrue(app.buttons["tile.channel13"].waitForExistence(timeout: 5))
-        try snap("02-home-all-services", to: dir)
+        try snap("09-noir-home-bottom", to: dir)
         app.swipeDown()
 
-        // Arrange screen: every service with its icon, favorite and visibility buttons.
-        app.buttons["home.arrange"].tap()
-        XCTAssertTrue(app.buttons["arrange.done"].waitForExistence(timeout: 5))
-        try snap("03-arrange-services", to: dir)
-        app.buttons["arrange.done"].tap()
-
-        // Favorites before anything is marked: the empty state.
-        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 5))
-        app.buttons["מועדפים ★"].tap()
-        XCTAssertTrue(app.staticTexts["home.empty"].waitForExistence(timeout: 5))
-        try snap("04-favorites-empty", to: dir)
-        app.buttons["הכול"].tap()
-
-        // Mark Waze and Google Maps, then show favorites only.
-        XCTAssertTrue(app.buttons["favorite.waze"].waitForExistence(timeout: 5))
-        app.buttons["favorite.waze"].tap()
-        app.buttons["favorite.maps"].tap()
-        try snap("05-home-favorites-marked", to: dir)
-        app.buttons["מועדפים ★"].tap()
-        XCTAssertTrue(app.buttons["tile.maps"].waitForExistence(timeout: 5))
-        try snap("06-favorites", to: dir)
-        app.buttons["הכול"].tap()
-
-        // Settings, top and bottom. The bottom shows the app version.
         app.buttons["home.settings"].tap()
         XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
-        try snap("07-settings", to: dir)
+        try snap("10-settings", to: dir)
+        app.buttons["settings.theme"].tap()
+        XCTAssertTrue(app.buttons["theme.noir"].waitForExistence(timeout: 5))
+        try snap("11-design-picker", to: dir)
+        app.swipeUp()
+        try snap("12-design-picker-bottom", to: dir)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
         let form = app.collectionViews.firstMatch
         (form.exists ? form : app).swipeUp()
-        try snap("08-settings-version", to: dir)
+        try snap("13-settings-driver-question-and-version", to: dir)
         app.buttons["settings.done"].tap()
 
-        // Video while not driving: the app asks to confirm that the car is parked.
+        // Arrange screen: every service with its icon, favorite and visibility buttons.
+        XCTAssertTrue(app.buttons["home.arrange"].waitForExistence(timeout: 5))
+        app.buttons["home.arrange"].tap()
+        XCTAssertTrue(app.buttons["arrange.done"].waitForExistence(timeout: 5))
+        try snap("14-arrange-services", to: dir)
+
+        // Favorites: none yet, then Waze and Google Maps marked.
+        app.buttons["arrange.done"].tap()
+        app.buttons["home.filter.favorites"].tap()
+        XCTAssertTrue(app.staticTexts["home.empty"].waitForExistence(timeout: 5))
+        try snap("15-favorites-empty", to: dir)
+        app.buttons["home.filter.all"].tap()
+        app.buttons["home.arrange"].tap()
+        XCTAssertTrue(app.buttons["arrange.favorite.waze"].waitForExistence(timeout: 5))
+        app.buttons["arrange.favorite.waze"].tap()
+        app.buttons["arrange.favorite.maps"].tap()
+        app.buttons["arrange.done"].tap()
+        app.buttons["home.filter.favorites"].tap()
+        XCTAssertTrue(app.buttons["tile.maps"].waitForExistence(timeout: 5))
+        try snap("16-favorites", to: dir)
+        app.buttons["home.filter.all"].tap()
+
+        // Video while the parked state is unknown: confirm that the car is parked.
         XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 5))
         app.buttons["tile.youtube"].tap()
         XCTAssertTrue(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].waitForExistence(timeout: 5))
-        try snap("09-safety-confirm-parked", to: dir)
+        try snap("17-safety-confirm-parked", to: dir)
 
-        // Video while driving (a simulated drive): blocked.
+        // While driving: "are you the driver?", then blocked with navigation offered.
         app = launch(["-uiTesting", "-uiTestingDriving"])
         XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 15))
         app.buttons["tile.youtube"].tap()
-        XCTAssertTrue(app.alerts["וידאו חסום בזמן נסיעה"].waitForExistence(timeout: 5))
-        try snap("10-safety-video-blocked-while-driving", to: dir)
-        app.alerts.buttons["הבנתי"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 5))
+        try snap("18-driver-question", to: dir)
+        app.buttons["driver.yes"].tap()
+        XCTAssertTrue(app.staticTexts["safety.title"].waitForExistence(timeout: 5))
+        try snap("19-driver-video-blocked", to: dir)
+        app.buttons["safety.close"].tap()
+
+        // A passenger: confirmation, video still blocked, passenger mode on the home screen.
+        app = launch(["-uiTesting", "-uiTestingDriving"])
+        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 15))
+        app.buttons["tile.youtube"].tap()
+        XCTAssertTrue(app.buttons["driver.no"].waitForExistence(timeout: 5))
+        app.buttons["driver.no"].tap()
+        XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 5))
+        try snap("20-passenger-confirm", to: dir)
+        app.buttons["passenger.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["safety.title"].waitForExistence(timeout: 5))
+        try snap("21-passenger-video-still-blocked", to: dir)
+        app.buttons["safety.close"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 5))
+        try snap("22-passenger-mode-home", to: dir)
+
+        // The same question in the sport design, to show the sheet follows the design.
+        app = launch(["-uiTesting", "-uiTestingDriving", "-uiTestingTheme", "corsa"])
+        XCTAssertTrue(app.buttons["tile.netflix"].waitForExistence(timeout: 15))
+        app.buttons["tile.netflix"].tap()
+        XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 5))
+        try snap("23-corsa-driver-question", to: dir)
 
         // Normal mode, the real in-app browser. Waze is not installed on the
         // simulator, so its page opens inside NIV CAR MEDIA, as on a phone without Waze.
@@ -158,7 +202,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 15))
         app.buttons["tile.waze"].tap()
         waitForPageContent("Waze")
-        try snap("11-in-app-browser-waze", to: dir)
+        try snap("24-in-app-browser-waze", to: dir)
 
         // Normal mode, video: confirm that the car is parked, then YouTube opens
         // in the in-app browser (the YouTube app is not installed either).
@@ -167,9 +211,8 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["tile.youtube"].tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "אני מאשר שהרכב חונה")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        try snap("12-safety-confirm-parked-youtube", to: dir)
         confirm.tap()
         waitForPageContent("YouTube")
-        try snap("13-in-app-browser-youtube", to: dir)
+        try snap("25-in-app-browser-youtube", to: dir)
     }
 }
