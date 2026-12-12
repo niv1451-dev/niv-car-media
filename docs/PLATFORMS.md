@@ -32,10 +32,12 @@
 ## אפשרויות Mac בענן
 
 > ⚠️ **האפשרויות האלה עולות כסף.** לא הפעלתי שום שירות בתשלום. המחירים הם לפי מה שידוע לי, ויש לאמת אותם לפני רכישה.
+>
+> **השוואה מעודכנת, עם מחירים ומקורות (12.12.2026):** [APPLE_AND_CLOUD_MAC.md](APPLE_AND_CLOUD_MAC.md).
 
 | אפשרות | מתאים ל | עלות (לאמת) | הערות |
 |---|---|---|---|
-| **GitHub Actions, macOS runner** | CI: Build ובדיקות | ריפו ציבורי: חינם. ריפו פרטי: דקות macOS נספרות פי 10 מתוך המכסה החינמית | **ה-workflow כבר מוכן** (`.github/workflows/ci.yml`). ה-job של macOS רץ רק בהפעלה ידנית, כדי לא לשרוף דקות |
+| **GitHub Actions, macOS runner** | CI: Build ובדיקות | ריפו ציבורי: חינם (runner רגיל). ריפו פרטי: 0.062$ לדקה אחרי המכסה החודשית (נבדק 12.12.2026) | **ה-workflow כבר מוכן** (`.github/workflows/ci.yml`). ה-job של macOS רץ רק בהפעלה ידנית, כדי לא לשרוף דקות |
 | **Xcode Cloud** | Build, בדיקות ו-TestFlight עם חתימה אוטומטית | 25 שעות חישוב בחודש כלולות בחשבון המפתחים | צריך חשבון Apple Developer בתשלום. לבדוק אם אפשר לבצע את ההגדרה הראשונית בלי Xcode מקומי |
 | Codemagic / Bitrise | Build ו-TestFlight | יש מסלולים חינמיים מוגבלים | נוח ל-Windows, הכול דרך הדפדפן |
 | MacinCloud / MacStadium / AWS EC2 Mac | Mac מלא מרחוק (Xcode, Simulator, CarPlay Simulator) | בתשלום. ב-AWS יש הקצאה מינימלית של 24 שעות | הכי גמיש, הכי יקר |
