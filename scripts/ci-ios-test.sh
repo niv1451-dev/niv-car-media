@@ -1,31 +1,56 @@
 #!/usr/bin/env bash
-# Builds the iOS app and runs all tests on the newest available simulator.
+# Builds the iOS app and runs all tests on an iOS simulator.
 # Requires macOS with Xcode and XcodeGen (brew install xcodegen).
 #
 #   scripts/ci-ios-test.sh                      # newest iPhone simulator
 #   SIMULATOR_FAMILY=iPad scripts/ci-ios-test.sh  # newest iPad simulator
+#
+# Optional, to pin the simulator (CI does this):
+#   SIMULATOR_OS=27.2              only this iOS version ("27" means any 27.x)
+#   SIMULATOR_NAME="iPhone 17"     only this exact device name
+# The script fails if no available simulator matches, instead of silently
+# running on another iOS version or device.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 FAMILY="${SIMULATOR_FAMILY:-iPhone}"
+OS_WANTED="${SIMULATOR_OS:-}"
+NAME_WANTED="${SIMULATOR_NAME:-}"
 RESULT_BUNDLE="build/TestResults-${FAMILY}.xcresult"
 
 xcodegen generate
 
-UDID=$(xcrun simctl list devices available -j | FAMILY="$FAMILY" python3 -c '
+SELECTED=$(xcrun simctl list devices available -j | FAMILY="$FAMILY" OS_WANTED="$OS_WANTED" NAME_WANTED="$NAME_WANTED" python3 -c '
 import json, os, re, sys
 family = os.environ["FAMILY"]
+os_wanted = os.environ["OS_WANTED"]
+name_wanted = os.environ["NAME_WANTED"]
+want = tuple(int(p) for p in os_wanted.split(".")) if os_wanted else ()
 devices = json.load(sys.stdin)["devices"]
 def version(runtime):
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
-found = [(version(rt), d) for rt, ds in devices.items() if "iOS" in rt for d in ds if d["name"].startswith(family)]
+found = []
+for runtime, entries in devices.items():
+    if "iOS" not in runtime:
+        continue
+    v = version(runtime)
+    if want and v[:len(want)] != want:
+        continue
+    for d in entries:
+        if not d["name"].startswith(family):
+            continue
+        if name_wanted and d["name"] != name_wanted:
+            continue
+        found.append((v, d["name"], d["udid"]))
 if not found:
-    sys.exit("No available " + family + " simulator")
+    sys.exit("No available %s simulator (iOS %s, device %s)" % (family, os_wanted or "any", name_wanted or "any"))
 found.sort(key=lambda p: p[0])
-print(found[-1][1]["udid"])
+v, name, udid = found[-1]
+print("%s\t%d.%d\t%s" % (udid, v[0], v[1], name))
 ')
-echo "Using $FAMILY simulator $UDID"
+IFS=$'\t' read -r UDID SIM_OS SIM_NAME <<< "$SELECTED"
+echo "Using $SIM_NAME, iOS $SIM_OS ($UDID)"
 
 # xcodebuild refuses to overwrite an existing result bundle from a previous run.
 rm -rf "$RESULT_BUNDLE"

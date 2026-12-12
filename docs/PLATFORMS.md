@@ -8,6 +8,13 @@
   ```bash
   SIMULATOR_FAMILY=iPad scripts/ci-ios-test.sh
   ```
+- אפשר גם לקבע גרסת iOS ודגם: `SIMULATOR_OS=27.2 SIMULATOR_NAME="iPhone 17" scripts/ci-ios-test.sh`. אם אין סימולטור כזה, הסקריפט נכשל ולא עובר בשקט לגרסה אחרת.
+- **ב-GitHub Actions** ה-job של macOS מריץ את כל הבדיקות על ארבעה סימולטורים במקביל:
+  - iPhone 17 ו-iPad Pro 13 אינץ'.
+  - כל אחד מהם על שתי גרסאות:
+    - iOS 26.5, עם Xcode 26.6 (התמונה `macos-26`).
+    - iOS 27.2, עם Xcode 27.2 (התמונה `xcode-27`). זו הגרסה הכי קרובה ל-iOS 27.2.1 שבאייפון של הבעלים.
+  - נבדק ב-12.12.2026: Xcode 27 זמין ב-GitHub Actions מאז 23.11.2026, דרך התווית `xcode-27`.
 
 ## מה אפשר לעשות ב-Windows
 | משימה | איך |

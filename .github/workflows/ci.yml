@@ -36,12 +36,30 @@ jobs:
         run: ./scripts/verify-project.ps1 -SkipSwift
 
   ios:
-    name: iOS build + all tests (macOS)
-    # macOS minutes are billed at 10x on private repositories. This job runs on manual
-    # dispatch, or on every push once the repository variable ENABLE_MACOS_CI is "true".
+    name: iOS build + all tests (${{ matrix.family }}, iOS ${{ matrix.ios }})
+    # Standard macOS runners are free on public repositories and billed per minute on
+    # private ones. This job runs on manual dispatch, or on every push once the
+    # repository variable ENABLE_MACOS_CI is "true".
     if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_MACOS_CI == 'true' }}
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each entry pins the image, the Xcode and the simulator, so a run is reproducible.
+        # If an image drops one of these Xcode versions, the job fails at "xcodebuild -version".
+        include:
+          # macOS 26 image: Xcode 26.6 and its newest simulator runtime, iOS 26.5.
+          - { runner: macos-26, xcode: '26.6', ios: '26.5', family: iPhone, device: 'iPhone 17' }
+          - { runner: macos-26, xcode: '26.6', ios: '26.5', family: iPad, device: 'iPad Pro 13-inch (M5)' }
+          # Xcode 27 image: iOS 27.2, the closest simulator to the owner's iPhone (iOS 27.2.1).
+          - { runner: xcode-27, xcode: '27.2', ios: '27.2', family: iPhone, device: 'iPhone 17' }
+          - { runner: xcode-27, xcode: '27.2', ios: '27.2', family: iPad, device: 'iPad Pro 13-inch (M5)' }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      SIMULATOR_FAMILY: ${{ matrix.family }}
+      SIMULATOR_OS: ${{ matrix.ios }}
+      SIMULATOR_NAME: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen
@@ -50,5 +68,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: TestResults
-          path: build/TestResults-iPhone.xcresult
+          name: TestResults-${{ matrix.family }}-iOS${{ matrix.ios }}
+          path: build/TestResults-${{ matrix.family }}.xcresult
