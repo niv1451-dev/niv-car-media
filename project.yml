@@ -29,6 +29,13 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes:
+          - Resources/PrivacyInfo.xcprivacy
+      # The privacy manifest must be copied into the app bundle. XcodeGen's default
+      # for .xcprivacy files changed between versions, so the build phase is explicit.
+      # scripts/ci-ios-test.sh checks that the built app contains it.
+      - path: App/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: NivCarMediaCore
     configFiles:

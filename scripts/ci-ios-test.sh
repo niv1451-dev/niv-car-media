@@ -62,8 +62,19 @@ xcodebuild \
   -project NivCarMedia.xcodeproj \
   -scheme NivCarMedia \
   -destination "id=$UDID" \
+  -derivedDataPath build/DerivedData \
   -resultBundlePath "$RESULT_BUNDLE" \
   -retry-tests-on-failure \
   -test-iterations 2 \
   CODE_SIGNING_ALLOWED=NO \
   test
+
+# App Store Connect needs the privacy manifest inside the app bundle, not only in
+# the source tree.
+APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/NivCarMedia.app"
+if [ ! -f "$APP_BUNDLE/PrivacyInfo.xcprivacy" ]; then
+  echo "error: PrivacyInfo.xcprivacy is missing from $APP_BUNDLE" >&2
+  exit 1
+fi
+plutil -lint "$APP_BUNDLE/PrivacyInfo.xcprivacy"
+echo "PrivacyInfo.xcprivacy is in the app bundle"

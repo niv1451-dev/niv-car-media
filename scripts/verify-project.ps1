@@ -9,7 +9,7 @@
   What it does:
     1. Lists the tools on this computer and what each one is needed for.
     2. Checks that the project files are complete and well formed: required
-       files, Info.plist keys, asset catalogs and the App Store icon, JSON
+       files, Info.plist keys, the privacy manifest, asset catalogs and the App Store icon, JSON
        files, version numbers, shell-script line endings, and obvious secrets.
     3. If Swift is installed, builds and tests the core package.
 
@@ -177,6 +177,7 @@ $required = @(
     'App/Application/AppEnvironment.swift',
     'App/Platform/MotionDrivingMonitor.swift',
     'App/Supporting/Info.plist',
+    'App/Resources/PrivacyInfo.xcprivacy',
     'App/Resources/Assets.xcassets/Contents.json',
     'App/Resources/Localizable.xcstrings',
     'AppUITests/NivCarMediaUITests.swift',
@@ -229,6 +230,52 @@ if (Test-Path $plistPath -PathType Leaf) {
         }
     } catch {
         Add-Result FAIL "Info.plist could not be read: $($_.Exception.Message)" 'The file must be valid XML. Compare it with the copy in git: git diff App/Supporting/Info.plist'
+    }
+}
+
+# Privacy manifest. App Store Connect rejects uploads that use a "required reason"
+# API (this app uses UserDefaults) without declaring it. Parsed without the network.
+$privacyPath = Get-ProjectPath 'App/Resources/PrivacyInfo.xcprivacy'
+if (Test-Path $privacyPath -PathType Leaf) {
+    try {
+        $settings = [System.Xml.XmlReaderSettings]::new()
+        $settings.DtdProcessing = [System.Xml.DtdProcessing]::Ignore
+        $settings.XmlResolver = $null
+        $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new((Read-Utf8 $privacyPath)), $settings)
+        $privacy = [System.Xml.XmlDocument]::new()
+        $privacy.XmlResolver = $null
+        $privacy.Load($reader)
+        $reader.Close()
+
+        $problems = [System.Collections.Generic.List[string]]::new()
+        $tracking = $privacy.SelectSingleNode("/plist/dict/key[.='NSPrivacyTracking']/following-sibling::*[1]")
+        if (-not $tracking -or $tracking.Name -ne 'false') { $problems.Add('NSPrivacyTracking must be false') }
+        foreach ($key in 'NSPrivacyTrackingDomains', 'NSPrivacyCollectedDataTypes') {
+            $node = $privacy.SelectSingleNode("/plist/dict/key[.='$key']/following-sibling::*[1]")
+            if (-not $node -or $node.Name -ne 'array' -or $node.HasChildNodes) { $problems.Add("$key must be an empty array") }
+        }
+        $apiTypes = "/plist/dict/key[.='NSPrivacyAccessedAPITypes']/following-sibling::array[1]/dict"
+        $userDefaults = "$apiTypes[key[.='NSPrivacyAccessedAPIType']/following-sibling::string[1][.='NSPrivacyAccessedAPICategoryUserDefaults']]"
+        $reasons = @($privacy.SelectNodes("$userDefaults/key[.='NSPrivacyAccessedAPITypeReasons']/following-sibling::array[1]/string") | ForEach-Object { $_.InnerText })
+        if ($reasons -notcontains 'CA92.1') { $problems.Add('UserDefaults (NSPrivacyAccessedAPICategoryUserDefaults) must be declared with reason CA92.1') }
+
+        if ($problems.Count -eq 0) {
+            Add-Result PASS 'PrivacyInfo.xcprivacy is valid: no tracking, no collected data, UserDefaults declared with reason CA92.1'
+        } else {
+            foreach ($problem in $problems) {
+                Add-Result FAIL "PrivacyInfo.xcprivacy: $problem" 'Compare it with the copy in git: git diff App/Resources/PrivacyInfo.xcprivacy'
+            }
+        }
+    } catch {
+        Add-Result FAIL "PrivacyInfo.xcprivacy could not be read: $($_.Exception.Message)" 'The file must be valid XML. Compare it with the copy in git: git diff App/Resources/PrivacyInfo.xcprivacy'
+    }
+
+    # The file only counts if the app target copies it into the bundle.
+    $projectSpec = Read-Utf8 (Get-ProjectPath 'project.yml')
+    if ($projectSpec -match '(?m)^\s*-\s*path:\s*App/Resources/PrivacyInfo\.xcprivacy\s*\r?\n\s*buildPhase:\s*resources\s*$') {
+        Add-Result PASS 'project.yml copies PrivacyInfo.xcprivacy into the app (resources build phase)'
+    } else {
+        Add-Result FAIL 'project.yml does not list App/Resources/PrivacyInfo.xcprivacy with buildPhase: resources' 'Add it under targets > NivCarMedia > sources in project.yml, then run xcodegen on a Mac.'
     }
 }
 
