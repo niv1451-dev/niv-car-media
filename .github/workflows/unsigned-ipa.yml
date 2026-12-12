@@ -1,0 +1,153 @@
+name: Unsigned IPA
+
+# Manual only: never runs on push. Builds an UNSIGNED device IPA of one pinned
+# commit, for private sideloading: the owner signs it later on their own
+# computer. This workflow uses no secrets, does no code signing, uploads
+# nothing to Apple, and changes nothing in the app or the project: the version,
+# build number and bundle ID are exactly those of the pinned commit.
+#
+# The default commit is 102f043, the approved 0.2.1 commit whose Release device
+# archive passed the TestFlight dry run (run 2). Later changes on main are not
+# built unless another full commit SHA is given.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full 40-character commit SHA to build (default: the approved 0.2.1 commit)"
+        required: true
+        default: "102f043abfbf5e8529a5d2c508dc192542e0c141"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-ipa
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    name: Unsigned device IPA
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ARCHIVE_PATH: build/NivCarMedia.xcarchive
+    steps:
+      - name: Check the commit input
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::'commit' must be a full 40-character commit SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Confirm the checked-out commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          head="$(git rev-parse HEAD)"
+          if [ "$head" != "$COMMIT" ]; then
+            echo "::error::Checked out $head, expected $COMMIT."
+            exit 1
+          fi
+          echo "Building commit $head: $(git log -1 --format=%s)"
+
+      - run: brew install xcodegen
+      - run: xcodebuild -version
+      - run: xcodegen generate
+
+      - name: Archive (Release, iOS device, unsigned)
+        run: |
+          xcodebuild \
+            -project NivCarMedia.xcodeproj \
+            -scheme NivCarMedia \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Check the app (device build, arm64, no signing identity, no profile)
+        run: |
+          app="$ARCHIVE_PATH/Products/Applications/NivCarMedia.app"
+          plist="$app/Info.plist"
+          pb() { /usr/libexec/PlistBuddy -c "Print $1" "$plist"; }
+          exe="$app/$(pb CFBundleExecutable)"
+          echo "Bundle ID:        $(pb CFBundleIdentifier)"
+          echo "Version (build):  $(pb CFBundleShortVersionString) ($(pb CFBundleVersion))"
+          echo "Platform:         $(pb DTPlatformName)"
+          echo "Minimum iOS:      $(pb MinimumOSVersion)"
+          echo "Architectures:    $(lipo -archs "$exe")"
+          file "$exe"
+          if [ "$(pb DTPlatformName)" != "iphoneos" ]; then
+            echo "::error::Not a device build."
+            exit 1
+          fi
+          if [ "$(lipo -archs "$exe")" != "arm64" ]; then
+            echo "::error::Expected arm64 only."
+            exit 1
+          fi
+          test -f "$app/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy is missing"; exit 1; }
+          if [ -e "$app/embedded.mobileprovision" ]; then
+            echo "::error::A provisioning profile is embedded."
+            exit 1
+          fi
+          # A certificate signature names an Authority and a TeamIdentifier.
+          # An unsigned app, or the linker's ad-hoc signature, has neither.
+          sig="$(codesign -dvv "$app" 2>&1 || true)"
+          echo "codesign: $sig"
+          if echo "$sig" | grep -q '^Authority='; then
+            echo "::error::The app is signed with a certificate."
+            exit 1
+          fi
+          if echo "$sig" | grep '^TeamIdentifier=' | grep -vq 'not set'; then
+            echo "::error::The app carries a team identifier."
+            exit 1
+          fi
+
+      - name: Package the IPA and its build information
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          app="$ARCHIVE_PATH/Products/Applications/NivCarMedia.app"
+          plist="$app/Info.plist"
+          pb() { /usr/libexec/PlistBuddy -c "Print $1" "$plist"; }
+          version="$(pb CFBundleShortVersionString)"
+          build="$(pb CFBundleVersion)"
+          name="NivCarMedia-${version}-build${build}-unsigned.ipa"
+          rm -rf build/ipa build/out
+          mkdir -p build/ipa/Payload build/out
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && /usr/bin/zip -qry "../out/$name" Payload)
+          sha="$(shasum -a 256 "build/out/$name" | cut -d' ' -f1)"
+          {
+            echo "file=$name"
+            echo "commit=$COMMIT"
+            echo "version=$version"
+            echo "build=$build"
+            echo "bundle_id=$(pb CFBundleIdentifier)"
+            echo "platform=$(pb DTPlatformName)"
+            echo "architectures=$(lipo -archs "$app/$(pb CFBundleExecutable)")"
+            echo "minimum_ios=$(pb MinimumOSVersion)"
+            echo "xcode=$(xcodebuild -version | tr '\n' ' ')"
+            echo "signing=none: CODE_SIGNING_ALLOWED=NO, no embedded.mobileprovision, no certificate"
+            echo "sha256=$sha"
+            echo "workflow_run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > build/out/build-info.txt
+          cat build/out/build-info.txt
+          unzip -l "build/out/$name" | head -n 12
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NivCarMedia-unsigned-ipa
+          path: build/out/
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
