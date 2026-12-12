@@ -194,8 +194,9 @@ struct ThemeStyle {
 /// Bundled fonts. If a font fails to load, SwiftUI falls back to the system font.
 enum AppFonts {
     /// Frank Ruhl Libre (SIL Open Font License 1.1), bundled for Hebrew serif
-    /// headings in design 2. See App/Resources/Fonts/OFL.txt.
-    static let frankRuhlName = "Frank Ruhl Libre"
+    /// headings in design 2. A variable font (weights 300-900), listed under
+    /// UIAppFonts in project.yml. License: App/Resources/Fonts/OFL.txt.
+    static let frankRuhlName = "FrankRuhlLibre-Regular"
 
     static func hebrewSerif(_ style: Font.TextStyle) -> Font {
         .custom(frankRuhlName, size: baseSize(style), relativeTo: style)

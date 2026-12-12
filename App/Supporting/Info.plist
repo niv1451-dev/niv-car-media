@@ -26,6 +26,10 @@
 	<true/>
 	<key>NSMotionUsageDescription</key>
 	<string>NIV CAR MEDIA משתמשת בזיהוי פעילות כדי לחסום פתיחת וידאו כאשר מזוהה נסיעה. היעדר תנועה לא ייחשב כהוכחה שהרכב חונה.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>FrankRuhlLibre-Variable.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

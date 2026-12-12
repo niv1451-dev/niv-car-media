@@ -338,16 +338,70 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["theme.corsa"].isSelected)
         XCTAssertFalse(app.buttons["theme.noir"].isSelected)
         closeThemePicker(app)
-        XCTAssertTrue(app.buttons["tile.youtube"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["home.layout.corsa"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.descendants(matching: .any)["home.layout.noir"].exists)
+        XCTAssertTrue(app.buttons["tile.youtube"].exists)
         app.buttons["home.settings"].tap()
         XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 3))
         XCTAssertTrue(settingsThemeRowShows("Corsa", in: app))
+    }
+
+    private let themeIDs = ["noir", "grandTouring", "corsa", "pure"]
+
+    /// Each design has its own layout and shows the same six services.
+    /// Parked state unknown: video asks to confirm the car is parked in every design.
+    @MainActor
+    func testEveryDesignShowsAllServicesAndAsksForParkedConfirmation() {
+        for theme in themeIDs {
+            let app = launchApp(extra: ["-uiTestingTheme", theme])
+            XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(theme)"].waitForExistence(timeout: 8), "Design \(theme) did not load")
+            for other in themeIDs where other != theme {
+                XCTAssertFalse(app.descendants(matching: .any)["home.layout.\(other)"].exists, "\(theme) shows the \(other) layout")
+            }
+            for id in serviceIDs {
+                XCTAssertTrue(app.buttons["tile.\(id)"].exists, "Missing \(id) in design \(theme)")
+            }
+            XCTAssertTrue(app.buttons["home.settings"].exists)
+            XCTAssertTrue(app.buttons["home.arrange"].exists)
+
+            app.buttons["tile.netflix"].tap()
+            XCTAssertTrue(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].waitForExistence(timeout: 3), "No parked confirmation in \(theme)")
+            if app.buttons["ביטול"].exists {
+                app.buttons["ביטול"].tap()
+            }
+            app.terminate()
+        }
+    }
+
+    /// While driving, every design asks the same question, blocks video the
+    /// same way and still opens navigation.
+    @MainActor
+    func testEveryDesignKeepsTheSameDrivingSafety() {
+        for theme in themeIDs {
+            let app = launchApp(driving: true, extra: ["-uiTestingTheme", theme])
+            XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(theme)"].waitForExistence(timeout: 8), "Design \(theme) did not load")
+
+            app.buttons["tile.waze"].tap()
+            XCTAssertFalse(app.staticTexts["driver.question"].waitForExistence(timeout: 2), "Navigation asked in \(theme)")
+
+            app.buttons["tile.youtube"].tap()
+            XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3), "No driver question in \(theme)")
+            app.buttons["driver.yes"].tap()
+            assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+            closeSafetySheet(app)
+
+            app.buttons["tile.channel13"].tap()
+            assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
+            closeSafetySheet(app)
+            app.terminate()
+        }
     }
 
     /// Fresh install opens in design 1; a chosen design survives closing the app.
     @MainActor
     func testChosenDesignSurvivesRelaunch() {
         var app = launchApp(extra: ["-uiTestingPersistent", "-uiTestingResetStore"])
+        XCTAssertTrue(app.descendants(matching: .any)["home.layout.noir"].waitForExistence(timeout: 8))
         app.buttons["home.settings"].tap()
         XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 3))
         XCTAssertTrue(settingsThemeRowShows("Noir", in: app))
@@ -358,6 +412,7 @@ final class NivCarMediaUITests: XCTestCase {
         app.terminate()
 
         app = launchApp(extra: ["-uiTestingPersistent"])
+        XCTAssertTrue(app.descendants(matching: .any)["home.layout.pure"].waitForExistence(timeout: 8))
         app.buttons["home.settings"].tap()
         XCTAssertTrue(app.buttons["settings.theme"].waitForExistence(timeout: 5))
         XCTAssertTrue(settingsThemeRowShows("Pure", in: app))

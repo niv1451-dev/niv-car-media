@@ -228,6 +228,22 @@ if (Test-Path $plistPath -PathType Leaf) {
         } elseif ($keys -contains 'UISupportedInterfaceOrientations~ipad') {
             Add-Result FAIL ('iPad lists {0} orientations; App Store Connect requires all 4' -f $ipad.Count)
         }
+
+        # Design 2's Hebrew serif font: listed, present, and shipped with its license.
+        $fonts = @($plist.SelectNodes("/plist/dict/key[.='UIAppFonts']/following-sibling::array[1]/string") | ForEach-Object { $_.InnerText })
+        $fontProblems = @()
+        foreach ($font in $fonts) {
+            if (-not (Test-Path (Get-ProjectPath "App/Resources/Fonts/$font") -PathType Leaf)) { $fontProblems += "App/Resources/Fonts/$font is missing" }
+        }
+        if ($fonts -notcontains 'FrankRuhlLibre-Variable.ttf') { $fontProblems += 'UIAppFonts does not list FrankRuhlLibre-Variable.ttf' }
+        $ofl = Get-ProjectPath 'App/Resources/Fonts/OFL.txt'
+        if (-not ((Test-Path $ofl -PathType Leaf) -and ((Read-Utf8 $ofl) -match 'SIL Open Font License'))) { $fontProblems += 'App/Resources/Fonts/OFL.txt (the font license) is missing' }
+        if (-not ((Read-Utf8 (Get-ProjectPath 'project.yml')) -match 'UIAppFonts:\s*\r?\n\s*-\s*FrankRuhlLibre-Variable\.ttf')) { $fontProblems += 'project.yml does not list the font under UIAppFonts' }
+        if ($fontProblems.Count -eq 0) {
+            Add-Result PASS 'Bundled font Frank Ruhl Libre is listed in UIAppFonts and ships with its SIL OFL license'
+        } else {
+            foreach ($problem in $fontProblems) { Add-Result FAIL "Font: $problem" 'Design 2 needs the font and its license in App/Resources/Fonts, listed under UIAppFonts in project.yml.' }
+        }
     } catch {
         Add-Result FAIL "Info.plist could not be read: $($_.Exception.Message)" 'The file must be valid XML. Compare it with the copy in git: git diff App/Supporting/Info.plist'
     }

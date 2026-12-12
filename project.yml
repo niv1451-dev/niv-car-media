@@ -57,6 +57,10 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
+        # Frank Ruhl Libre (SIL Open Font License 1.1, license in the same folder),
+        # for the Hebrew serif headings of design 2 (Grand Touring).
+        UIAppFonts:
+          - FrankRuhlLibre-Variable.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

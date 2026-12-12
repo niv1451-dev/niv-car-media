@@ -78,3 +78,17 @@ if [ ! -f "$APP_BUNDLE/PrivacyInfo.xcprivacy" ]; then
 fi
 plutil -lint "$APP_BUNDLE/PrivacyInfo.xcprivacy"
 echo "PrivacyInfo.xcprivacy is in the app bundle"
+
+# Design 2 uses the bundled Frank Ruhl Libre font (SIL OFL 1.1). The font, its
+# license and the UIAppFonts entry must all be in the built app.
+for file in FrankRuhlLibre-Variable.ttf OFL.txt; do
+  if [ ! -f "$APP_BUNDLE/$file" ]; then
+    echo "error: $file is missing from $APP_BUNDLE" >&2
+    exit 1
+  fi
+done
+if ! plutil -extract UIAppFonts xml1 -o - "$APP_BUNDLE/Info.plist" | grep -q 'FrankRuhlLibre-Variable.ttf'; then
+  echo "error: UIAppFonts is missing from the built Info.plist" >&2
+  exit 1
+fi
+echo "Frank Ruhl Libre, its license and UIAppFonts are in the app bundle"

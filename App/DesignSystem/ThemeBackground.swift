@@ -42,6 +42,7 @@ struct ThemeBackground: View {
             Color(hex: "#06080F")
             RadialGradient(colors: [first, .clear], center: UnitPoint(x: -0.05, y: 0.06), startRadius: 0, endRadius: 440)
             RadialGradient(colors: [second, .clear], center: UnitPoint(x: 1.05, y: 0.45), startRadius: 0, endRadius: 400)
+            AmbientStrip(driving: driving)
         }
     }
 
@@ -59,6 +60,29 @@ struct ThemeBackground: View {
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         }
+    }
+}
+
+/// The Grand Touring ambient light: a thin glowing line along the left edge,
+/// violet to cyan, amber while driving.
+private struct AmbientStrip: View {
+    let driving: Bool
+
+    var body: some View {
+        let colors = driving
+            ? [Color.clear, Color(hex: "#FF7A30"), Color(hex: "#FFB547"), Color.clear]
+            : [Color.clear, Color(hex: "#8C6BFF"), Color(hex: "#3CC8FF"), Color.clear]
+        let glow = driving ? Color(hex: "#FF8C3C") : Color(hex: "#8C6BFF")
+        GeometryReader { geometry in
+            Capsule()
+                .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                .frame(width: 3, height: geometry.size.height * 0.62)
+                .shadow(color: glow.opacity(0.55), radius: 12)
+                .shadow(color: glow.opacity(0.35), radius: 24)
+                .position(x: 1.5, y: geometry.size.height * 0.42)
+        }
+        // The light sits on the physical left edge in both languages.
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 

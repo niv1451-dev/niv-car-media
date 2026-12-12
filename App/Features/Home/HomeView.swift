@@ -93,9 +93,12 @@ struct ThemeHomeLayout: View {
         switch theme {
         case .noir:
             NoirHomeLayout(context: context)
-        case .grandTouring, .corsa, .pure:
-            // The other three designs arrive in stage 3 of 0.2.0.
-            NoirHomeLayout(context: context)
+        case .grandTouring:
+            GrandTouringHomeLayout(context: context)
+        case .corsa:
+            CorsaHomeLayout(context: context)
+        case .pure:
+            PureHomeLayout(context: context)
         }
     }
 }
