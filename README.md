@@ -48,7 +48,9 @@ scripts/test-core.sh
 ```powershell
 .\scripts\test-core.ps1
 ```
-על Mac: Build מלא, 12 בדיקות UI ובדיקות הליבה על סימולטור. דורש Xcode ו-XcodeGen. בדיקות ה-UI עוד לא הורצו, כי אין Mac.
+על Mac: Build מלא, 12 בדיקות UI ובדיקות הליבה על סימולטור. דורש Xcode ו-XcodeGen.
+- **12.12.2026, GitHub Actions:** כל הבדיקות הורצו ועברו על ארבעה סימולטורים: iPhone 17 ו-iPad Pro 13 אינץ', כל אחד ב-iOS 26.5 וב-iOS 27.2.
+- **בלי Mac:** מפעילים ידנית את ה-CI ב-GitHub Actions.
 ```bash
 scripts/ci-ios-test.sh
 ```
