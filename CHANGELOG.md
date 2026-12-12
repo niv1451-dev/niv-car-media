@@ -14,7 +14,8 @@
 
 ### אימות
 - **הורץ ועבר במחשב ה-Windows של הבעלים, ב-Windows PowerShell 5.1:** `verify-project.ps1` (10 עברו, 0 נכשלו, 2 אזהרות) ו-`check-env.ps1`, לפני התיקון ואחריו. פירוט ב-[docs/ENVIRONMENT_REPORT.md](docs/ENVIRONMENT_REPORT.md).
-- **לא הורץ:** בדיקות הליבה ב-Windows (Swift לא מותקן) ו-PowerShell 7 (לא מותקן).
+- **הורץ ועבר ב-GitHub Actions, בריצה הראשונה בריפו:** 97 בדיקות ליבה ב-13 קבוצות על Swift 6.4.3 (Linux), ו-`verify-project.ps1` ב-Windows PowerShell 5.1 וב-PowerShell 7 (13 עברו, 0 נכשלו).
+- **לא הורץ:** בדיקות הליבה במחשב ה-Windows (Swift לא מותקן). ה-job של macOS לא הופעל.
 - גרסת האפליקציה לא השתנתה (0.1.13). השינוי הוא רק בסקריפט של Windows.
 
 ## 0.1.13 – 12.12.2026 (ביקורת הנדסית)
