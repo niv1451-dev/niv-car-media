@@ -54,8 +54,15 @@
   - `core-linux`: 97 בדיקות ליבה ב-13 קבוצות, על Swift 6.4.3.
   - `windows-check`: `verify-project.ps1` ב-Windows PowerShell 5.1 וב-PowerShell 7. בכל אחת 13 עברו ו-0 נכשלו.
   - ה-job של macOS לא הופעל (דילוג אוטומטי ב-push).
+- **הורץ ועבר ב-GitHub Actions, על macOS (ריצה 5, הפעלה ידנית באישור הבעלים, commit `94d763a`):**
+  - **הסביבה:** Xcode 26.6 (17F113), סימולטור iPhone 17 עם iOS 26.5, runner `macos-26-arm64`.
+  - **ה-Build עבר:** XcodeGen ואז קומפילציה של האפליקציה ב-Swift 6 עם בדיקת concurrency מלאה. אין שגיאות ואין אזהרות קומפילציה בקוד.
+  - **בדיקות UI:** 12 עברו, 0 נכשלו. **בדיקות ליבה על הסימולטור:** 97 ב-13 קבוצות עברו.
+  - **התוצאות נשמרו ב-GitHub:** `TestResults`, בגודל של כ-0.8MB.
+  - לא היה צריך לתקן שום דבר בקוד.
 - **טרם הורץ:**
-  - קומפילציה של קוד ה-iOS ו-12 בדיקות UI (אין Mac).
+  - בדיקות UI על סימולטור iPad (`SIMULATOR_FAMILY=iPad`). ה-job מריץ רק iPhone.
+  - Archive, חתימה ו-TestFlight (דורשים Apple Developer Program).
   - בדיקות ליבה ב-Windows (Swift לא מותקן).
   - כל מה שב-`docs/DEVICE_TEST_PLAN.md` (iPhone ורכב).
 
@@ -81,11 +88,11 @@
    - **השלב הבא:** התיקונים ב-`docs/WEB_APP_REVIEW.md`, והחלטה איך לפרוס את `web/` ל-Vercel.
    - לחפש במחשב ובכונן החיצוני תיקייה של האתר (PWA עם `data-id` כמו `youtube`, `waze`, `maps`).
    - ממצאים ידועים באתר: `docs/WEB_APP_REVIEW.md`.
-5. **החלטות של הבעלים: ההשוואה מוכנה (12.12.2026). ממתין להחלטה.**
-   - **ההשוואה:** `docs/APPLE_AND_CLOUD_MAC.md`, עם מחירים ומקורות. לא נרכש, לא נרשם ולא הופעל שום דבר.
+5. **החלטות של הבעלים: ההשוואה מוכנה (12.12.2026). שלב 1 בוצע, ושלב 2 ממתין להחלטה.**
+   - **ההשוואה:** `docs/APPLE_AND_CLOUD_MAC.md`, עם מחירים ומקורות. לא נרכש ולא נרשם שום דבר.
    - **ההמלצה בה:**
-     1. להפעיל ידנית את ה-job של macOS. זה חינם, כי הריפו ציבורי.
-     2. אם הוא עובר: Apple Developer Program (99$ לשנה).
+     1. להפעיל ידנית את ה-job של macOS. זה חינם, כי הריפו ציבורי. **בוצע באישור הבעלים, ועבר** (ריצה 5, ראה "מצב האימות").
+     2. אם הוא עובר: Apple Developer Program (99$ לשנה). **ממתין להחלטה.**
      3. העלאה ל-TestFlight דרך Codemagic או GitHub Actions.
    - Apple Developer Program (בתשלום).
    - בחירת Mac בענן ל-Build ו-TestFlight. ראה `docs/PLATFORMS.md`.
