@@ -233,26 +233,25 @@ private struct PureDockItem: View {
             VStack(spacing: 7) {
                 ServiceGlyph(service: service, size: 22, variant: .outline, weight: .light, color: style.text)
                     .opacity(locked ? 0.35 : 1)
-                    .overlay(alignment: .topLeading) {
-                        if locked {
-                            Image(systemName: "lock")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(style.caution)
-                                .frame(width: 18, height: 18)
-                                .background(style.surface, in: .circle)
-                                .offset(x: -6, y: -6)
-                        }
-                    }
                     .overlay(alignment: .top) {
                         if context.isFavorite(service) && !locked {
                             Circle().fill(style.accent).frame(width: 5, height: 5).offset(y: -8)
                         }
                     }
-                Text(verbatim: service.displayName)
-                    .font(.caption2)
-                    .foregroundStyle(locked ? style.text3 : style.text2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                // The lock sits beside the name, never on the glyph: a badge on
+                // the glyph hid half of the wide "13" mark (0.2.0 tour, shot 08).
+                HStack(spacing: 3) {
+                    if locked {
+                        Image(systemName: "lock")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(style.caution)
+                    }
+                    Text(verbatim: service.displayName)
+                        .font(.caption2)
+                        .foregroundStyle(locked ? style.text3 : style.text2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
             .frame(minWidth: 56, minHeight: 64)
             .contentShape(.rect)
