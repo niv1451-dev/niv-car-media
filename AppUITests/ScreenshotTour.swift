@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// A guided tour of the app that saves real screenshots for people to look at.
@@ -36,6 +37,55 @@ final class ScreenshotTour: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Waits until the in-app browser shows a page rather than a blank screen, for
+    /// up to `timeout` seconds: a page from the internet can take a while on the CI
+    /// simulator. The log says how long it took, or that the page stayed blank.
+    @MainActor
+    private func waitForPageContent(_ label: String, timeout: TimeInterval = 45) {
+        pause(3) // the browser slides in first; until then the home screen is showing
+        let start = Date()
+        while Date().timeIntervalSince(start) < timeout {
+            if screenHasContent() {
+                print("ScreenshotTour: \(label) page content after \(Int(Date().timeIntervalSince(start)) + 3) s")
+                pause(3) // the rest of the page (images, fonts) arrives
+                return
+            }
+            pause(2)
+        }
+        print("ScreenshotTour: \(label) page still blank after \(Int(timeout) + 3) s")
+    }
+
+    /// True when the middle half of the screen, below the browser bar and above
+    /// its toolbar, has more than a few distinct colors (a blank page has one).
+    @MainActor
+    private func screenHasContent() -> Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return true }
+        // Draw the screen into a small RGBA grid, so that sampling does not depend
+        // on the screenshot's own pixel format.
+        let width = 24, height = 48
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return true }
+        var colors = Set<Int>()
+        for row in (height / 4)..<(height * 3 / 4) {
+            for column in 0..<width {
+                let i = (row * width + column) * 4
+                // 32 levels per channel, so that a soft gradient is not counted as content.
+                colors.insert(Int(pixels[i] >> 3) << 10 | Int(pixels[i + 1] >> 3) << 5 | Int(pixels[i + 2] >> 3))
+            }
+        }
+        return colors.count > 6
     }
 
     @MainActor
@@ -107,7 +157,7 @@ final class ScreenshotTour: XCTestCase {
         app = launch([])
         XCTAssertTrue(app.buttons["tile.waze"].waitForExistence(timeout: 15))
         app.buttons["tile.waze"].tap()
-        pause(8) // the page loads from the internet
+        waitForPageContent("Waze")
         try snap("11-in-app-browser-waze", to: dir)
 
         // Normal mode, video: confirm that the car is parked, then YouTube opens
@@ -119,7 +169,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         try snap("12-safety-confirm-parked-youtube", to: dir)
         confirm.tap()
-        pause(8)
+        waitForPageContent("YouTube")
         try snap("13-in-app-browser-youtube", to: dir)
     }
 }
