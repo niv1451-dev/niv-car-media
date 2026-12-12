@@ -189,11 +189,14 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertEqual(title.label, expected, file: file, line: line)
     }
 
-    /// Closes the driving-safety sheet and waits until it is gone.
+    /// Closes the driving-safety sheet and waits until it is gone. A shared CI
+    /// simulator can stall for seconds (run 26: one 3-second wait ran out while
+    /// the same steps took about 20 seconds per design on the retry), so the
+    /// sheet gets 8 seconds to slide away.
     @MainActor
     private func closeSafetySheet(_ app: XCUIApplication) {
         app.buttons["safety.close"].tap()
-        XCTAssertTrue(app.buttons["safety.close"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["safety.close"].waitForNonExistence(timeout: 8))
     }
 
     /// "Yes, I am the driver": video stays blocked and navigation is offered.
@@ -393,6 +396,35 @@ final class NivCarMediaUITests: XCTestCase {
             app.buttons["tile.channel13"].tap()
             assertSafetyTitle("וידאו חסום בזמן נסיעה", in: app)
             closeSafetySheet(app)
+            app.terminate()
+        }
+    }
+
+    /// "No, I am a passenger" in every design: the same confirmation, video
+    /// still blocked, passenger mode shown, and "I am the driver" ends it.
+    @MainActor
+    func testEveryDesignKeepsVideoBlockedForPassengers() {
+        for theme in themeIDs {
+            let app = launchApp(driving: true, extra: ["-uiTestingTheme", theme])
+            XCTAssertTrue(app.descendants(matching: .any)["home.layout.\(theme)"].waitForExistence(timeout: 8), "Design \(theme) did not load")
+
+            app.buttons["tile.netflix"].tap()
+            XCTAssertTrue(app.staticTexts["driver.question"].waitForExistence(timeout: 3), "No driver question in \(theme)")
+            app.buttons["driver.no"].tap()
+            XCTAssertTrue(app.staticTexts["passenger.title"].waitForExistence(timeout: 3), "No passenger confirmation in \(theme)")
+            app.buttons["passenger.confirm"].tap()
+            assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
+            closeSafetySheet(app)
+
+            XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForExistence(timeout: 3), "No passenger badge in \(theme)")
+            // Still blocked in passenger mode, without asking again.
+            app.buttons["tile.youtube"].tap()
+            assertSafetyTitle("צפייה לנוסעים עדיין לא זמינה", in: app)
+            XCTAssertFalse(app.staticTexts["driver.question"].exists)
+            closeSafetySheet(app)
+
+            app.buttons["passenger.end"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["passenger.badge"].waitForNonExistence(timeout: 3), "Passenger mode did not end in \(theme)")
             app.terminate()
         }
     }
