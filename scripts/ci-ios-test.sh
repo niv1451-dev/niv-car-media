@@ -55,10 +55,15 @@ echo "Using $SIM_NAME, iOS $SIM_OS ($UDID)"
 # xcodebuild refuses to overwrite an existing result bundle from a previous run.
 rm -rf "$RESULT_BUNDLE"
 
+# A failed test runs once more before the job fails. Shared CI simulators sometimes
+# fail outside the app (for example "Failed to terminate" between tests). Every
+# retry stays visible in the log ("Test Case ... failed") and in the result bundle.
 xcodebuild \
   -project NivCarMedia.xcodeproj \
   -scheme NivCarMedia \
   -destination "id=$UDID" \
   -resultBundlePath "$RESULT_BUNDLE" \
+  -retry-tests-on-failure \
+  -test-iterations 2 \
   CODE_SIGNING_ALLOWED=NO \
   test

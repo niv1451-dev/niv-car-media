@@ -133,13 +133,12 @@ final class NivCarMediaUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2))
         XCTAssertFalse(app.staticTexts["השירות מיועד לשימוש כשהרכב חונה"].exists)
 
-        // Prove the drive was really simulated, so this test cannot pass by accident.
-        app.buttons["home.settings"].tap()
-        let status = "זוהתה נסיעה"
-        let drivingStatus = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", status, status))
-            .firstMatch
-        XCTAssertTrue(drivingStatus.waitForExistence(timeout: 3))
+        // Prove the drive was really simulated, so this test cannot pass by accident:
+        // in the same launch, video must be blocked. (A whole-screen label/value search
+        // in the settings sheet did this before, but it timed out on slow iPad simulators.)
+        app.buttons["tile.youtube"].tap()
+        XCTAssertTrue(app.alerts["וידאו חסום בזמן נסיעה"].waitForExistence(timeout: 5))
+        app.alerts.buttons["הבנתי"].tap()
     }
 
     @MainActor
