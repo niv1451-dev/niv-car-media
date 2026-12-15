@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="noir">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NIV CAR MEDIA</title>
+  <meta name="description" content="NIV CAR MEDIA, גרסת Web לבדיקת הממשק באייפון: שישה קיצורי דרך לשירותים, ארבעה עיצובים, מצב נהג ומצב נוסע.">
+  <meta name="theme-color" content="#040507">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NIV CAR">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // The saved design, before the first paint, so the page never flashes another design.
+    try {
+      var saved = JSON.parse(localStorage.getItem('niv.car.media.preferences') || '{}');
+      if (['noir', 'grandTouring', 'corsa', 'pure'].indexOf(saved.theme) >= 0) {
+        document.documentElement.setAttribute('data-theme', saved.theme);
+      }
+    } catch (error) { /* first visit or storage blocked: design 1 */ }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="app" aria-label="NIV CAR MEDIA"></main>
+  <div id="modal-root"></div>
+  <div id="prompt-root"></div>
+  <div id="dialog-root"></div>
+  <noscript>
+    <p style="padding:24px;font-family:system-ui;color:#F3F4F6;line-height:1.6">
+      כדי להשתמש ב-NIV CAR MEDIA צריך להפעיל JavaScript בדפדפן.
+    </p>
+  </noscript>
+</body>
+</html>

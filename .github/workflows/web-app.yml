@@ -1,0 +1,46 @@
+name: Web app
+
+# The web edition (webapp/): a static site with no build step. This checks
+# its logic tests and that its JSON files parse. It never deploys anything.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'webapp/**'
+      - '.github/workflows/web-app.yml'
+  pull_request:
+    paths:
+      - 'webapp/**'
+      - '.github/workflows/web-app.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: web-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-tests:
+    name: Web logic tests (Node)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --version
+      - name: Logic tests
+        run: node webapp/tests/run-node.mjs
+      - name: JSON files parse
+        run: |
+          node -e "for (const f of ['webapp/manifest.webmanifest', 'webapp/vercel.json']) { JSON.parse(require('fs').readFileSync(f, 'utf8')); console.log('ok ' + f); }"
+      - name: Every file the offline cache lists exists
+        run: |
+          node -e "
+            const fs = require('fs');
+            const text = fs.readFileSync('webapp/sw.js', 'utf8');
+            const list = text.slice(text.indexOf('['), text.indexOf('];') + 1);
+            const files = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './');
+            for (const f of files) {
+              if (!fs.existsSync('webapp/' + f.replace(/^\.\//, ''))) { console.error('missing ' + f); process.exit(1); }
+            }
+            console.log(files.length + ' files ok');
+          "

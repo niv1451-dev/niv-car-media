@@ -8,6 +8,11 @@
 >
 > הפירוט המלא והמקורות: [docs/CARPLAY.md](docs/CARPLAY.md).
 
+## גרסת Web לבדיקה באייפון (Web 0.2.1)
+אתר שבנוי לפי האפליקציה 0.2.1, לבדיקת הממשק באייפון בלי להתקין כלום: ארבעת העיצובים, מועדפים, סידור, הגדרות, אישור חניה,
+ומצבי נהג ונוסע בהדמיה. לאתר אין זיהוי נסיעה אמיתי ואין CarPlay. הכתובת, ההוראות ומה אפשר לבדוק בו:
+[webapp/README.md](webapp/README.md).
+
 ## מה יש בגרסה 0.2.1
 - **מצב נוסע פותח את שירותי הווידאו** בזמן נסיעה, באייפון בלבד (פירוט למטה ב-"האם אתה הנהג?", וב-`CHANGELOG.md`).
 
@@ -102,6 +107,7 @@ open NivCarMedia.xcodeproj
 | [docs/LEGAL_REVIEW_PASSENGER_MODE.md](docs/LEGAL_REVIEW_PASSENGER_MODE.md) | בדיקה משפטית: וידאו לנוסע בזמן נסיעה |
 | [App/Resources/Fonts/OFL.txt](App/Resources/Fonts/OFL.txt) | רישיון הגופן Frank Ruhl Libre (SIL OFL 1.1) |
 | [docs/WEB_APP_REVIEW.md](docs/WEB_APP_REVIEW.md) | ממצאים באתר הקיים |
+| [webapp/README.md](webapp/README.md) | גרסת Web מלאה (Web 0.2.1) לבדיקת הממשק באייפון: מה יש, מה אפשר לבדוק, פתיחה באייפון ופריסה |
 | [CHANGELOG.md](CHANGELOG.md) | יומן שינויים |
 | [CLAUDE.md](CLAUDE.md) | הקשר והנחיות ל-Claude Code, ורשימת המשימות הפתוחות |
 

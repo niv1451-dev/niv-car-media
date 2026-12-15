@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>NIV CAR MEDIA · בדיקות</title>
+  <style>
+    body { margin: 0; padding: 24px 18px; background: #040507; color: #F3F4F6; font: 15px/1.5 -apple-system, system-ui, sans-serif; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    #summary { font-size: 17px; font-weight: 600; margin: 12px 0 18px; }
+    .pass { color: #4CD964; } .fail { color: #FF453A; }
+    li { margin: 6px 0; direction: ltr; text-align: left; }
+    pre { white-space: pre-wrap; color: #FFB4AE; margin: 4px 0 0; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>בדיקות הלוגיקה של גרסת ה-Web</h1>
+  <p>אותם כללים כמו באפליקציה: בטיחות, מועדפים, סדר, שמירה, מצב נהג ומצב נוסע.</p>
+  <p id="summary">מריץ…</p>
+  <ul id="list"></ul>
+  <script type="module">
+    import { TESTS, runAll } from './core-tests.js';
+    const { passed, failed, total } = runAll();
+    const failedNames = new Set(failed.map((f) => f.name));
+    const summary = document.getElementById('summary');
+    summary.textContent = failed.length === 0 ? `כל ${total} הבדיקות עברו` : `${failed.length} מתוך ${total} בדיקות נכשלו`;
+    summary.className = failed.length === 0 ? 'pass' : 'fail';
+    document.title = failed.length === 0 ? `PASS ${passed}/${total}` : `FAIL ${failed.length}/${total}`;
+    const list = document.getElementById('list');
+    for (const [name] of TESTS) {
+      const li = document.createElement('li');
+      const failure = failed.find((f) => f.name === name);
+      li.className = failedNames.has(name) ? 'fail' : 'pass';
+      li.textContent = `${failure ? '✗' : '✓'} ${name}`;
+      if (failure) {
+        const pre = document.createElement('pre');
+        pre.textContent = failure.message;
+        li.append(pre);
+      }
+      list.append(li);
+    }
+    window.__testResult = { passed, failed, total };
+  </script>
+</body>
+</html>
